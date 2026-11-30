@@ -97,6 +97,8 @@ footer{padding:28px max(5vw,16px);color:var(--soft);font-size:14px;display:flex;
 .ph-tabs{display:flex;justify-content:space-around;background:#10163a;padding:10px 6px 14px;color:#b9b6dc;font-size:11px}
 .ph-tabs .on{background:var(--sun);color:#1a0f2a;border-radius:999px;padding:3px 12px;font-weight:700}
 @media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}.phone{justify-self:center;margin:28px auto 36px}}
+.iph{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center}
+@media(max-width:600px){.iph{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.ring{animation:none!important}}
 .ring{animation:pulsa 2.2s ease-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes pulsa{from{opacity:.8;transform:scale(.6)}to{opacity:0;transform:scale(1.8)}}
@@ -109,7 +111,7 @@ footer{padding:28px max(5vw,16px);color:var(--soft);font-size:14px;display:flex;
     <svg viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="26" fill="#1b2a6b"/><path fill="#ffb547" d="M54 25C41.3 25 32 34.3 32 46.5 32 62 54 83 54 83s22-21 22-36.5C76 34.3 66.7 25 54 25Z"/><circle cx="54" cy="46.5" r="12" fill="#0d0f2b"/><circle cx="59.5" cy="42" r="10.5" fill="#ffb547"/></svg>
     Acorda Aí
   </a>
-  <div class="links"><a href="#como">Como funciona</a><a href="#recursos">Recursos</a><a href="#instalar">Instalar</a><a href="#duvidas">Dúvidas</a><a href="plus.html">✦ Plus</a></div>
+  <div class="links"><a href="#como">Como funciona</a><a href="#recursos">Recursos</a><a href="#instalar">Instalar</a><a href="#duvidas">Dúvidas</a><a href="#iphone">iPhone</a><a href="plus.html">✦ Plus</a></div>
   <a class="btn sm" href="https://github.com/LkSBravos/acorda-ai/releases/latest/download/AcordaAi.apk">Baixar</a>
 </nav>
 
@@ -268,13 +270,26 @@ footer{padding:28px max(5vw,16px);color:var(--soft);font-size:14px;display:flex;
   </div>
 </section>
 
+<section class="band" id="iphone" style="padding-top:0">
+  <div class="wrap">
+    <div class="card iph">
+      <div>
+        <h2 style="margin-bottom:10px">Tem iPhone?</h2>
+        <p>Use a versão web do Acorda Aí: leitura com cronômetro, estante, sons pra ler e todos os jogos, até sem internet. No iPhone, o alarme de viagem funciona com a tela ligada e o app aberto.</p>
+        <p style="margin-top:10px"><b>Como instalar:</b> abra o link no <b>Safari</b>, toque em <b>Compartilhar</b> e depois em <b>“Adicionar à Tela de Início”</b>.</p>
+      </div>
+      <a class="btn" href="app/">Abrir no iPhone</a>
+    </div>
+  </div>
+</section>
+
 <section class="band" id="duvidas" style="padding-top:0">
   <div class="wrap faq">
     <h2 style="margin-bottom:24px">Dúvidas</h2>
     <details><summary>Precisa de internet?</summary><p>Não. O GPS funciona sem internet e todas as cidades do Brasil já vêm dentro do app. A internet só deixa o nome da cidade atual mais preciso perto das divisas.</p></details>
     <details><summary>Por que não está na Play Store?</summary><p>Por enquanto o app é distribuído direto por este site. Por isso o Android mostra um aviso na instalação. É normal para apps instalados por fora da loja.</p></details>
     <details><summary>Funciona em que tipo de viagem?</summary><p>Em qualquer uma em que você esteja num veículo andando: ônibus, carona, carro de aplicativo, van ou trem. O app só usa o GPS do celular.</p></details>
-    <details><summary>Funciona no iPhone?</summary><p>Ainda não. Por enquanto só existe a versão para Android.</p></details>
+    <details><summary>Funciona no iPhone?</summary><p>Sim, pela versão web: toque em “Abrir no iPhone” aqui no site, pelo Safari, e adicione à Tela de Início. Leitura, estante e jogos funcionam iguais. O alarme de viagem, no iPhone, precisa da tela ligada e do app aberto; no Android ele funciona com a tela bloqueada.</p></details>
     <details><summary>E se eu começar a viagem já perto do destino?</summary><p>O alarme toca assim que o app perceber que a chegada está dentro do tempo ou da distância escolhidos. A 1 km do destino ele sempre toca.</p></details>
     <details><summary>O app guarda minha localização?</summary><p>Não. A localização é usada só no celular, durante a viagem. Nada é enviado para servidores do app.</p></details>
     <details><summary>Gasta muita bateria?</summary><p>O GPS ligado sempre gasta um pouco. Longe do destino o app lê a posição a cada 30 segundos, e perto dele a cada 5. Em viagens longas, vale levar o carregador.</p></details>
@@ -291,7 +306,7 @@ footer{padding:28px max(5vw,16px);color:var(--soft);font-size:14px;display:flex;
 
 <footer>
   <span>Acorda Aí</span>
-  <span>Grátis · Android 8+</span>
+  <span>Grátis · Android 8+ · iPhone pela web</span>
 </footer>
 
 <script>
