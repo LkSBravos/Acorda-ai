@@ -67,7 +67,12 @@ enum class Jogo(val nome: String, val descricao: String) {
     PACIENCIA("Paciência", "O clássico das cartas"),
     MEMORIA("Memória", "Ache os pares, fase a fase"),
     DOIS_MIL("2048", "Junte os números iguais"),
-    LUZES("Apague as Luzes", "Quebra-cabeça de fases")
+    LUZES("Apague as Luzes", "Quebra-cabeça de fases"),
+    BLACKJACK("21", "Blackjack contra a banca"),
+    CAPIVARA("Capivara Corre", "Pule os obstáculos"),
+    CORUJA("Coruja Voa", "Voe entre as árvores"),
+    COBRINHA("Cobrinha", "A clássica do celular"),
+    MINADO("Campo Minado", "Ache as minas sem explodir")
 }
 
 // ======================= ABA JOGOS =======================
@@ -109,6 +114,11 @@ fun statusJogo(ctx: Context, j: Jogo): String {
         Jogo.MEMORIA -> "Fase ${p.getInt("memoria_fase", 1)} de ${NIVEIS_MEMORIA.size}"
         Jogo.DOIS_MIL -> "Recorde: ${p.getInt("2048_recorde", 0)}"
         Jogo.LUZES -> "Fase ${p.getInt("luzes_fase", 1)} de 30"
+        Jogo.BLACKJACK -> "Fichas: ${p.getInt("bj_fichas", 1000)}"
+        Jogo.CAPIVARA -> "Recorde: ${p.getInt("corrida_recorde", 0)} m"
+        Jogo.CORUJA -> "Recorde: ${p.getInt("coruja_recorde", 0)}"
+        Jogo.COBRINHA -> "Recorde: ${p.getInt("cobrinha_recorde", 0)}"
+        Jogo.MINADO -> p.getInt("minado_melhor", 0).let { if (it > 0) "Melhor: ${it}s" else "Ainda sem recorde" }
     }
 }
 
@@ -153,6 +163,7 @@ fun MiniaturaJogo(j: Jogo, modifier: Modifier) {
                     drawRoundRect(if (i in acesas) Sol else CartaoBorda, o, Size(s, s), r)
                 }
             }
+            else -> miniaturaNova(j)
         }
     }
 }
@@ -179,6 +190,11 @@ fun TelaJogo(j: Jogo, fechar: () -> Unit) {
             Jogo.MEMORIA -> Memoria()
             Jogo.DOIS_MIL -> DoisMil()
             Jogo.LUZES -> Luzes()
+            Jogo.BLACKJACK -> Blackjack()
+            Jogo.CAPIVARA -> CapivaraCorre()
+            Jogo.CORUJA -> CorujaVoa()
+            Jogo.COBRINHA -> Cobrinha()
+            Jogo.MINADO -> CampoMinado()
         }
     }
 }
