@@ -1,6 +1,15 @@
 package br.lucas.acordaai
 
 import android.Manifest
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.horizontalScroll
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -218,57 +227,86 @@ fun lerPermissoes(ctx: Context): Permissoes {
 
 // ======================== TELAS ========================
 
-@Composable
-fun TelaPrincipal(prefs: Prefs, versao: Int, acoes: Acoes) {
-    val trip by TripBus.state.collectAsState()
-    Column(
-        Modifier
-            .fillMaxSize()
-            .systemBarsPadding()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Cabecalho()
-        if (trip.ativa) TelaViagem(trip, acoes) else TelaConfig(prefs, versao, acoes)
-        Spacer(Modifier.height(24.dp))
-    }
+enum class Aba(val titulo: String, val icone: ImageVector) {
+    VIAGEM("Viagem", Icons.Filled.LocationOn),
+    ALARME("Alarme", Icons.Filled.Notifications),
+    AJUSTES("Ajustes", Icons.Filled.Settings)
 }
 
 @Composable
-fun Cabecalho() {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)) {
-        Box(
-            Modifier
-                .size(46.dp)
-                .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(Sol, SolForte))),
-            contentAlignment = Alignment.Center
-        ) { Text("☾", color = Noite, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
-        Spacer(Modifier.width(12.dp))
-        Column {
-            Text("Acorda Aí", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-            Text("Durma na viagem. A gente te acorda.", fontSize = 13.sp, color = TextoSuave)
+fun TelaPrincipal(prefs: Prefs, versao: Int, acoes: Acoes) {
+    val trip by TripBus.state.collectAsState()
+    var aba by rememberSaveable { mutableStateOf(Aba.VIAGEM) }
+    LaunchedEffect(trip.ativa) { if (trip.ativa) aba = Aba.VIAGEM }
+
+    Scaffold(
+        containerColor = Color.Transparent,
+        bottomBar = {
+            NavigationBar(containerColor = Color(0xFF10163A), tonalElevation = 0.dp) {
+                Aba.entries.forEach { a ->
+                    NavigationBarItem(
+                        selected = aba == a,
+                        onClick = { aba = a },
+                        icon = { Icon(a.icone, null) },
+                        label = { Text(a.titulo, fontWeight = if (aba == a) FontWeight.Bold else FontWeight.Normal) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = Noite, indicatorColor = Sol,
+                            selectedTextColor = Color.White, unselectedIconColor = TextoSuave, unselectedTextColor = TextoSuave
+                        )
+                    )
+                }
+            }
+        }
+    ) { pad ->
+        key(aba) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(pad)
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                when (aba) {
+                    Aba.VIAGEM -> if (trip.ativa) TelaViagem(trip, acoes) else AbaViagem(prefs, versao, acoes) { aba = it }
+                    Aba.ALARME -> AbaAlarme(prefs, versao, acoes)
+                    Aba.AJUSTES -> AbaAjustes(prefs, versao, acoes)
+                }
+                Spacer(Modifier.height(12.dp))
+            }
         }
     }
 }
 
 @Composable
-fun Bloco(titulo: String, icone: ImageVector? = null, conteudo: @Composable ColumnScope.() -> Unit) {
+fun TituloAba(titulo: String, subtitulo: String) {
+    Column(Modifier.padding(top = 6.dp)) {
+        Text(titulo, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+        Text(subtitulo, fontSize = 14.sp, color = TextoSuave)
+    }
+}
+
+@Composable
+fun Bloco(titulo: String?, icone: ImageVector? = null, conteudo: @Composable ColumnScope.() -> Unit) {
     Card(
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = Cartao.copy(alpha = 0.92f)),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = Cartao.copy(alpha = 0.94f)),
         border = BorderStroke(1.dp, CartaoBorda),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (icone != null) {
-                    Icon(icone, null, tint = Sol, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
+            if (titulo != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (icone != null) {
+                        Box(
+                            Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(Sol.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) { Icon(icone, null, tint = Sol, modifier = Modifier.size(18.dp)) }
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    Text(titulo, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Color.White)
                 }
-                Text(titulo, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Color.White)
             }
             conteudo()
         }
@@ -298,57 +336,90 @@ fun LinhaSwitch(titulo: String, descricao: String?, valor: Boolean, aoMudar: (Bo
 }
 
 @Composable
-fun TelaConfig(prefs: Prefs, versao: Int, acoes: Acoes) {
+fun Chips(opcoes: List<Pair<String, Boolean>>, aoEscolher: (Int) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+        opcoes.forEachIndexed { i, (rotulo, sel) ->
+            FilterChip(
+                selected = sel,
+                onClick = { aoEscolher(i) },
+                label = { Text(rotulo, fontSize = 13.5.sp) },
+                shape = RoundedCornerShape(12.dp),
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = Sol, selectedLabelColor = Noite, labelColor = Color.White
+                )
+            )
+        }
+    }
+}
+
+fun resumoAlarme(prefs: Prefs): String {
+    val quando = buildList {
+        if (prefs.porTempo) add("${prefs.minutos} min antes")
+        if (prefs.porDistancia) add("a ${prefs.km} km")
+    }.ifEmpty { listOf("ao chegar (1 km)") }.joinToString(" ou ")
+    val onde = if (prefs.soFone) "só no fone" else "no celular"
+    return "Toca $quando, $onde"
+}
+
+// ---------------- Aba Viagem ----------------
+
+@Composable
+fun AbaViagem(prefs: Prefs, versao: Int, acoes: Acoes, irPara: (Aba) -> Unit) {
     val ctx = LocalContext.current
-    // "versao" muda quando o usuário volta das configurações / escolhe som
     val perm = remember(versao) { lerPermissoes(ctx) }
     var destino by remember { mutableStateOf(prefs.destino()) }
     var busca by remember { mutableStateOf("") }
-    var porTempo by remember { mutableStateOf(prefs.porTempo) }
-    var minutos by remember { mutableIntStateOf(prefs.minutos) }
-    var porDist by remember { mutableStateOf(prefs.porDistancia) }
-    var km by remember { mutableIntStateOf(prefs.km) }
-    var vibrar by remember { mutableStateOf(prefs.vibrar) }
-    var volumeAlto by remember { mutableStateOf(prefs.volumeAlto) }
-    var avisoCidade by remember { mutableStateOf(prefs.avisoCidade) }
-    var falarCidade by remember { mutableStateOf(prefs.falarCidade) }
-    var alertaSinal by remember { mutableStateOf(prefs.alertaSinal) }
-    var testando by remember { mutableStateOf(false) }
-    var soFone by remember { mutableStateOf(prefs.soFone) }
-    var semFoneCel by remember { mutableStateOf(prefs.semFoneTocaNoCelular) }
-    var avisoTeste by remember { mutableStateOf<String?>(null) }
-    val foneAgora = remember(versao, soFone, testando) { AlarmPlayer.foneConectado(ctx) }
-    val somNome = remember(versao) { prefs.somNome }
+    val recentes = remember(versao, destino) { prefs.recentes() }
+    val hora = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
+    val saudacao = when (hora) { in 5..11 -> "Bom dia"; in 12..17 -> "Boa tarde"; else -> "Boa noite" }
 
-    // ---------- Destino ----------
-    Bloco("Pra onde você vai?", Icons.Filled.LocationOn) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(saudacao, fontSize = 14.sp, color = TextoSuave)
+            Text("Acorda Aí", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+        }
+        Box(
+            Modifier.size(44.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Sol, SolForte))),
+            contentAlignment = Alignment.Center
+        ) { Text("☾", color = Noite, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+    }
+
+    Box(Modifier.fillMaxWidth().height(165.dp)) {
+        IlustracaoNoite(Modifier.fillMaxSize())
+        Text(
+            "Durma na viagem.\nA gente te acorda.",
+            color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, lineHeight = 23.sp,
+            modifier = Modifier.padding(18.dp)
+        )
+    }
+
+    Bloco("Pra onde você vai?", Icons.Filled.Search) {
         val d = destino
         if (d != null) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Brush.horizontalGradient(listOf(Sol.copy(alpha = 0.22f), SolForte.copy(alpha = 0.12f))))
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Brush.horizontalGradient(listOf(Sol.copy(alpha = 0.22f), SolForte.copy(alpha = 0.10f))))
                     .padding(horizontal = 14.dp, vertical = 12.dp)
             ) {
+                Icon(Icons.Filled.LocationOn, null, tint = Sol, modifier = Modifier.size(26.dp))
+                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(d.nome, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Text(Cidades.nomesUf[d.uf] ?: d.uf, color = TextoSuave, fontSize = 13.sp)
                 }
                 Icon(
                     Icons.Filled.Close, "Trocar destino", tint = Color.White,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable { destino = null; prefs.salvarDestino(null) }
-                        .padding(6.dp)
+                    modifier = Modifier.clip(CircleShape).clickable { destino = null; prefs.salvarDestino(null) }.padding(6.dp)
                 )
             }
         } else {
             OutlinedTextField(
                 value = busca,
                 onValueChange = { busca = it },
-                placeholder = { Text("Digite a cidade (ex: Cascavel)") },
+                placeholder = { Text("Digite a cidade de destino") },
                 leadingIcon = { Icon(Icons.Filled.Search, null, tint = TextoSuave) },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
@@ -377,79 +448,207 @@ fun TelaConfig(prefs: Prefs, versao: Int, acoes: Acoes) {
             if (busca.length >= 2 && resultados.isEmpty()) {
                 Text("Nenhuma cidade encontrada.", color = TextoSuave, fontSize = 13.sp)
             }
-        }
-    }
-
-    // ---------- Quando acordar ----------
-    Bloco("Quando te acordar", Icons.Filled.Notifications) {
-        LinhaSwitch("Pelo tempo que falta", "Calculado pela velocidade real do ônibus", porTempo) {
-            porTempo = it; prefs.porTempo = it
-        }
-        AnimatedVisibility(porTempo) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(5, 10, 15, 20, 30).forEach { m ->
-                    FilterChip(
-                        selected = minutos == m,
-                        onClick = { minutos = m; prefs.minutos = m },
-                        label = { Text("$m min", fontSize = 13.sp) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Sol, selectedLabelColor = Noite, labelColor = Color.White
-                        )
-                    )
+            if (busca.isEmpty() && recentes.isNotEmpty()) {
+                Text("Recentes", color = TextoSuave, fontSize = 13.sp)
+                Chips(recentes.map { it.rotulo to false }) { i ->
+                    val c = recentes[i]; destino = c; prefs.salvarDestino(c)
                 }
             }
         }
-        HorizontalDivider(color = CartaoBorda)
-        LinhaSwitch("Pela distância", "Quando estiver a $km km do destino", porDist) {
-            porDist = it; prefs.porDistancia = it
-        }
-        AnimatedVisibility(porDist) {
-            Slider(
-                value = km.toFloat(),
-                onValueChange = { km = it.roundToInt() },
-                onValueChangeFinished = { prefs.km = km },
-                valueRange = 1f..40f
-            )
-        }
-        Text(
-            "Segurança extra: o alarme sempre toca quando faltar 1 km, mesmo com tudo desligado.",
-            color = TextoSuave, fontSize = 12.sp
-        )
     }
 
-    // ---------- Som ----------
-    Bloco("Som do alarme", Icons.Filled.PlayArrow) {
-        Text("Onde tocar", color = TextoSuave, fontSize = 13.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(false to "No celular", true to "Só no fone").forEach { (valor, rotulo) ->
-                FilterChip(
-                    selected = soFone == valor,
-                    onClick = { soFone = valor; prefs.soFone = valor; avisoTeste = null },
-                    label = { Text(rotulo, fontSize = 14.sp) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Sol, selectedLabelColor = Noite, labelColor = Color.White
-                    )
-                )
+    // resumo do alarme -> leva pra aba Alarme
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Cartao.copy(alpha = 0.7f))
+            .clickable { irPara(Aba.ALARME) }
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+        Icon(Icons.Filled.Notifications, null, tint = Sol, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(remember(versao) { resumoAlarme(prefs) }, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text("Alterar", color = Sol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    }
+
+    val faltando = !perm.local || !perm.notif || !perm.telaCheia || !perm.bateria || !perm.gpsLigado
+    if (faltando) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(Sol.copy(alpha = 0.12f))
+                .clickable { irPara(Aba.AJUSTES) }
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
+            Icon(Icons.Filled.Warning, null, tint = Sol, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+            Text("Faltam permissões pro alarme funcionar com a tela bloqueada", color = Color.White, fontSize = 13.5.sp, modifier = Modifier.weight(1f))
+            Text("Ver", color = Sol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        }
+    }
+
+    Button(
+        onClick = {
+            val d = destino
+            if (!perm.local || !perm.notif) acoes.pedirLocalENotif()
+            else if (d != null) { prefs.adicionarRecente(d); acoes.iniciar() }
+        },
+        enabled = destino != null,
+        shape = RoundedCornerShape(22.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Sol, contentColor = Noite),
+        modifier = Modifier.fillMaxWidth().height(62.dp)
+    ) {
+        Text(
+            when {
+                destino == null -> "Escolha o destino"
+                !perm.local -> "Permitir localização"
+                else -> "Iniciar viagem  ➜"
+            },
+            fontSize = 18.sp, fontWeight = FontWeight.ExtraBold
+        )
+    }
+}
+
+// ---------------- Viagem em andamento ----------------
+
+@Composable
+fun TelaViagem(t: TripState, acoes: Acoes) {
+    TituloAba(if (t.alarmeTocando) "Hora de acordar!" else "Viagem em andamento", "Indo para ${t.destino}")
+    Card(
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = Cartao),
+        border = BorderStroke(1.dp, if (t.alarmeTocando) Sol else CartaoBorda),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            val ini = t.distanciaInicialKm
+            val dist = t.distanciaKm
+            val prog = if (ini != null && dist != null && ini > 0) (1 - dist / ini).toFloat() else 0f
+            IlustracaoRota(prog, Modifier.fillMaxWidth().height(130.dp), t.alarmeTocando)
+            Spacer(Modifier.height(6.dp))
+            if (t.esperandoGps) {
+                Text("Procurando sinal de GPS…", color = Sol, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text("Deixe o celular perto da janela se demorar.", color = TextoSuave, fontSize = 13.sp)
+            } else {
+                Text(dist?.let { formatarKm(it) } ?: "--", color = Sol, fontSize = 52.sp, fontWeight = FontWeight.ExtraBold)
+                Text(t.etaMin?.let { "chegada em ~${formatarMin(it)}" } ?: "calculando o tempo…", color = Color.White, fontSize = 16.sp)
             }
+        }
+    }
+
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        Bloquinho("Cidade atual", t.cidadeAtual ?: "…", Modifier.weight(1.4f))
+        Bloquinho("Média", t.velocidadeKmh?.let { "${it.roundToInt()} km/h" } ?: "--", Modifier.weight(1f))
+        Bloquinho("GPS", if (t.semSinal) "sem sinal" else if (t.esperandoGps) "buscando" else "ok", Modifier.weight(1f),
+            cor = if (t.semSinal) Vermelho else if (t.esperandoGps) Sol else Verde)
+    }
+
+    if (t.alarmeTocando) {
+        Text(t.motivo ?: "Você está chegando!", color = Sol, fontSize = 16.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Button(
+            onClick = acoes.encerrar,
+            shape = RoundedCornerShape(22.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Sol, contentColor = Noite),
+            modifier = Modifier.fillMaxWidth().height(70.dp)
+        ) { Text("ACORDEI!", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold) }
+    } else {
+        Text(
+            "Pode bloquear a tela e descansar.\nO alarme toca sozinho na hora certa.",
+            color = TextoSuave, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedButton(
+            onClick = acoes.encerrar,
+            shape = RoundedCornerShape(22.dp),
+            border = BorderStroke(1.dp, Vermelho.copy(alpha = 0.6f)),
+            modifier = Modifier.fillMaxWidth().height(54.dp)
+        ) { Text("Encerrar viagem", color = Vermelho, fontSize = 16.sp) }
+    }
+}
+
+@Composable
+fun Bloquinho(rotulo: String, valor: String, modifier: Modifier, cor: Color = Color.White) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(Cartao)
+            .padding(horizontal = 12.dp, vertical = 12.dp)
+    ) {
+        Text(rotulo, color = TextoSuave, fontSize = 12.sp)
+        Spacer(Modifier.height(2.dp))
+        Text(valor, color = cor, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 18.sp)
+    }
+}
+
+// ---------------- Aba Alarme ----------------
+
+@Composable
+fun AbaAlarme(prefs: Prefs, versao: Int, acoes: Acoes) {
+    val ctx = LocalContext.current
+    var porTempo by remember { mutableStateOf(prefs.porTempo) }
+    var minutos by remember { mutableIntStateOf(prefs.minutos) }
+    var porDist by remember { mutableStateOf(prefs.porDistancia) }
+    var km by remember { mutableIntStateOf(prefs.km) }
+    var vibrar by remember { mutableStateOf(prefs.vibrar) }
+    var volumeAlto by remember { mutableStateOf(prefs.volumeAlto) }
+    var soFone by remember { mutableStateOf(prefs.soFone) }
+    var semFoneCel by remember { mutableStateOf(prefs.semFoneTocaNoCelular) }
+    var testando by remember { mutableStateOf(false) }
+    var avisoTeste by remember { mutableStateOf<String?>(null) }
+    val somNome = remember(versao) { prefs.somNome }
+    val foneAgora = remember(versao, soFone, testando) { AlarmPlayer.foneConectado(ctx) }
+
+    TituloAba("Alarme", "Quando e como te acordar")
+    IlustracaoDespertador(Modifier.fillMaxWidth().height(130.dp), soFone)
+
+    Bloco("Quando tocar", Icons.Filled.Notifications) {
+        LinhaSwitch("Pelo tempo que falta", "Calculado pela velocidade média real da viagem", porTempo) {
+            porTempo = it; prefs.porTempo = it
+        }
+        AnimatedVisibility(porTempo) {
+            Chips(listOf(5, 10, 15, 20, 30).map { "$it min" to (minutos == it) }) { i ->
+                minutos = listOf(5, 10, 15, 20, 30)[i]; prefs.minutos = minutos
+            }
+        }
+        HorizontalDivider(color = CartaoBorda)
+        LinhaSwitch("Pela distância", "Quando faltar $km km", porDist) { porDist = it; prefs.porDistancia = it }
+        AnimatedVisibility(porDist) {
+            Slider(
+                value = km.toFloat(), onValueChange = { km = it.roundToInt() },
+                onValueChangeFinished = { prefs.km = km }, valueRange = 1f..40f
+            )
+        }
+        Text("Segurança extra: sempre toca quando faltar 1 km.", color = TextoSuave, fontSize = 12.sp)
+    }
+
+    Bloco("Onde tocar", Icons.Filled.PlayArrow) {
+        Chips(listOf("No celular" to !soFone, "Só no fone" to soFone)) { i ->
+            soFone = i == 1; prefs.soFone = soFone; avisoTeste = null
         }
         if (soFone) {
             Text(
-                "O alarme sai só no fone (com fio ou Bluetooth) e pausa a música que estiver tocando. " +
-                    "Ninguém em volta escuta. " +
-                    if (foneAgora != null) "Fone conectado agora: ${foneAgora.productName}." else "Nenhum fone conectado agora.",
+                "O som sai só no fone (com fio ou Bluetooth) e pausa sua música. Ninguém em volta escuta. " +
+                    if (foneAgora != null) "Conectado agora: ${foneAgora.productName}." else "Nenhum fone conectado agora.",
                 color = if (foneAgora != null) Verde else TextoSuave, fontSize = 12.5.sp, lineHeight = 16.sp
             )
             LinhaSwitch(
                 "Sem fone na hora, tocar no celular",
-                if (semFoneCel) "Se o fone desconectar ou acabar a bateria, toca no alto-falante"
-                else "Se não tiver fone conectado, o celular só vibra",
+                if (semFoneCel) "Se o fone desconectar, toca no alto-falante" else "Se não tiver fone, o celular só vibra",
                 semFoneCel
             ) { semFoneCel = it; prefs.semFoneTocaNoCelular = it }
         }
-        HorizontalDivider(color = CartaoBorda)
+    }
+
+    Bloco("Som", Icons.Filled.PlayArrow) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("♪", color = Sol, fontSize = 22.sp)
-            Spacer(Modifier.width(10.dp))
+            Box(
+                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Sol.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) { Text("♪", color = Sol, fontSize = 20.sp) }
+            Spacer(Modifier.width(12.dp))
             Text(somNome, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
             TextButton(onClick = {
                 if (testando) { AlarmPlayer.parar(ctx); testando = false }
@@ -458,7 +657,7 @@ fun TelaConfig(prefs: Prefs, versao: Int, acoes: Acoes) {
                     testando = ok
                     avisoTeste = if (ok) null else "Conecte o fone pra testar."
                 }
-            }) { Text(if (testando) "Parar" else "Testar", color = Sol) }
+            }) { Text(if (testando) "Parar" else "Testar", color = Sol, fontWeight = FontWeight.Bold) }
         }
         avisoTeste?.let { Text(it, color = Sol, fontSize = 13.sp) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -470,57 +669,54 @@ fun TelaConfig(prefs: Prefs, versao: Int, acoes: Acoes) {
             }
         }
         LinhaSwitch("Vibrar junto", null, vibrar) { vibrar = it; prefs.vibrar = it }
-        LinhaSwitch("Volume alto automático", "Sobe o volume do alarme na hora de tocar", volumeAlto) {
+        LinhaSwitch("Volume alto automático", "Sobe o volume na hora de tocar", volumeAlto) {
             volumeAlto = it; prefs.volumeAlto = it
         }
     }
+}
 
-    // ---------- Durante a viagem ----------
+// ---------------- Aba Ajustes ----------------
+
+@Composable
+fun AbaAjustes(prefs: Prefs, versao: Int, acoes: Acoes) {
+    val ctx = LocalContext.current
+    val perm = remember(versao) { lerPermissoes(ctx) }
+    var avisoCidade by remember { mutableStateOf(prefs.avisoCidade) }
+    var falarCidade by remember { mutableStateOf(prefs.falarCidade) }
+    var alertaSinal by remember { mutableStateOf(prefs.alertaSinal) }
+    val versaoApp = remember {
+        try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" } catch (_: Exception) { "" }
+    }
+
+    TituloAba("Ajustes", "Avisos, permissões e sobre o app")
+
     Bloco("Durante a viagem", Icons.Filled.LocationOn) {
-        LinhaSwitch("Avisar a cidade atual", "Notificação a cada cidade que o ônibus passa", avisoCidade) {
+        LinhaSwitch("Avisar a cidade atual", "Notificação a cada cidade que você passa", avisoCidade) {
             avisoCidade = it; prefs.avisoCidade = it
         }
-        LinhaSwitch("Falar o nome da cidade", "Voz do celular anuncia: \"Passando por Toledo, Paraná\"", falarCidade) {
+        LinhaSwitch("Falar o nome da cidade", "Voz anuncia: \"Passando por Toledo, Paraná\"", falarCidade) {
             falarCidade = it; prefs.falarCidade = it
         }
-        LinhaSwitch("Alarme se o GPS perder sinal", "Se ficar sem sinal perto do destino, estima a chegada e toca", alertaSinal) {
+        LinhaSwitch("Alarme se o GPS perder sinal", "Estima a chegada e toca se estiver perto", alertaSinal) {
             alertaSinal = it; prefs.alertaSinal = it
         }
     }
 
-    // ---------- Permissões ----------
-    val faltando = !perm.local || !perm.notif || !perm.telaCheia || !perm.bateria || !perm.gpsLigado
-    if (faltando) {
-        Bloco("Deixe tudo pronto", Icons.Filled.Warning) {
-            Text("Pra o alarme funcionar com a tela bloqueada:", color = TextoSuave, fontSize = 13.sp)
-            ItemPermissao("Localização e notificações", perm.local && perm.notif, acoes.pedirLocalENotif)
-            ItemPermissao("GPS ligado", perm.gpsLigado, acoes.abrirGps)
-            ItemPermissao("Alarme em tela cheia", perm.telaCheia, acoes.abrirTelaCheia)
-            ItemPermissao("Não economizar bateria no app", perm.bateria, acoes.abrirBateria)
-        }
+    Bloco("Permissões", Icons.Filled.CheckCircle) {
+        Text("Pra o alarme tocar com a tela bloqueada:", color = TextoSuave, fontSize = 13.sp)
+        ItemPermissao("Localização e notificações", perm.local && perm.notif, acoes.pedirLocalENotif)
+        ItemPermissao("GPS ligado", perm.gpsLigado, acoes.abrirGps)
+        ItemPermissao("Alarme em tela cheia", perm.telaCheia, acoes.abrirTelaCheia)
+        ItemPermissao("Não economizar bateria no app", perm.bateria, acoes.abrirBateria)
     }
 
-    // ---------- Botão ----------
-    val pronto = destino != null && perm.local
-    Button(
-        onClick = {
-            if (!perm.local || !perm.notif) acoes.pedirLocalENotif() else acoes.iniciar()
-        },
-        enabled = destino != null,
-        shape = RoundedCornerShape(20.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Sol, contentColor = Noite),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(62.dp)
-    ) {
+    Bloco("Sobre", Icons.Filled.Settings) {
         Text(
-            when {
-                destino == null -> "Escolha o destino"
-                !pronto -> "Permitir localização"
-                else -> "Iniciar viagem  ➜"
-            },
-            fontSize = 18.sp, fontWeight = FontWeight.ExtraBold
+            "Funciona em qualquer viagem: ônibus, carona, carro de aplicativo, trem ou van. " +
+                "Usa só o GPS do celular, sem internet, e sua localização não sai do aparelho.",
+            color = TextoSuave, fontSize = 13.5.sp, lineHeight = 19.sp
         )
+        Text("Acorda Aí · versão $versaoApp", color = Color.White, fontSize = 13.sp)
     }
 }
 
@@ -541,86 +737,5 @@ fun ItemPermissao(nome: String, ok: Boolean, acao: () -> Unit) {
         Spacer(Modifier.width(10.dp))
         Text(nome, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
         if (!ok) Text("Ativar", color = Sol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-    }
-}
-
-@Composable
-fun TelaViagem(t: TripState, acoes: Acoes) {
-    Card(
-        shape = RoundedCornerShape(26.dp),
-        colors = CardDefaults.cardColors(containerColor = Cartao),
-        border = BorderStroke(1.dp, if (t.alarmeTocando) Sol else CartaoBorda),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            Modifier.padding(22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text("INDO PARA", color = TextoSuave, fontSize = 12.sp, letterSpacing = 2.sp)
-            Text(t.destino, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(6.dp))
-            if (t.esperandoGps) {
-                Text("Procurando sinal de GPS…", color = Sol, fontSize = 16.sp)
-                Text("Deixe o celular perto da janela se demorar.", color = TextoSuave, fontSize = 13.sp)
-            } else {
-                Text(
-                    t.distanciaKm?.let { formatarKm(it) } ?: "--",
-                    color = Sol, fontSize = 54.sp, fontWeight = FontWeight.ExtraBold
-                )
-                Text(
-                    t.etaMin?.let { "chegada em ~${formatarMin(it)}" } ?: "calculando o tempo…",
-                    color = Color.White, fontSize = 16.sp
-                )
-                val ini = t.distanciaInicialKm
-                val dist = t.distanciaKm
-                if (ini != null && dist != null && ini > 0) {
-                    Spacer(Modifier.height(6.dp))
-                    LinearProgressIndicator(
-                        progress = { (1 - dist / ini).toFloat().coerceIn(0f, 1f) },
-                        color = Sol, trackColor = CartaoBorda,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                    )
-                }
-            }
-        }
-    }
-
-    Bloco("Agora", Icons.Filled.LocationOn) {
-        InfoLinha("Cidade atual", t.cidadeAtual ?: "descobrindo…")
-        InfoLinha("Velocidade média", t.velocidadeKmh?.let { "${it.roundToInt()} km/h" } ?: "--")
-        InfoLinha("Sinal de GPS", if (t.semSinal) "perdido — estimando" else if (t.esperandoGps) "procurando" else "ok")
-    }
-
-    if (t.alarmeTocando) {
-        Text(t.motivo ?: "Você está chegando!", color = Sol, fontSize = 16.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        Button(
-            onClick = acoes.encerrar,
-            shape = RoundedCornerShape(20.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Sol, contentColor = Noite),
-            modifier = Modifier.fillMaxWidth().height(70.dp)
-        ) { Text("ACORDEI!", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold) }
-    } else {
-        Text(
-            "Pode bloquear a tela e dormir. 😴\nO alarme toca sozinho na hora certa.",
-            color = TextoSuave, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedButton(
-            onClick = acoes.encerrar,
-            shape = RoundedCornerShape(20.dp),
-            border = BorderStroke(1.dp, Vermelho.copy(alpha = 0.6f)),
-            modifier = Modifier.fillMaxWidth().height(54.dp)
-        ) { Text("Encerrar viagem", color = Vermelho, fontSize = 16.sp) }
-    }
-}
-
-@Composable
-fun InfoLinha(rotulo: String, valor: String) {
-    Row(Modifier.fillMaxWidth()) {
-        Text(rotulo, color = TextoSuave, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        Text(valor, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }

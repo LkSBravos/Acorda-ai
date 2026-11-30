@@ -35,6 +35,19 @@ class Prefs(ctx: Context) {
     fun destino(): Cidade? =
         if (destNome.isEmpty()) null else Cidade(destNome, destUf, destLat, destLon)
 
+    /** Últimos destinos usados (mais recente primeiro). */
+    fun recentes(): List<Cidade> =
+        s("recentes").split(";;").mapNotNull { item ->
+            val p = item.split("|")
+            if (p.size != 4) null
+            else Cidade(p[0], p[1], p[2].toDoubleOrNull() ?: return@mapNotNull null, p[3].toDoubleOrNull() ?: return@mapNotNull null)
+        }
+
+    fun adicionarRecente(c: Cidade) {
+        val lista = (listOf(c) + recentes().filter { it.rotulo != c.rotulo }).take(5)
+        sp.edit().putString("recentes", lista.joinToString(";;") { "${it.nome}|${it.uf}|${it.lat}|${it.lon}" }).apply()
+    }
+
     fun salvarDestino(c: Cidade?) {
         destNome = c?.nome ?: ""
         destUf = c?.uf ?: ""
