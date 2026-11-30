@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acorda Aí Plus</title>
+<meta name="description" content="Acorda Aí Plus: passaporte de viagens, estante decorada, sons pra ler e mais. Pagamento único pelo Pix.">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@800;900&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d0f2b;--card:#18224a;--line:#2c3870;--ink:#f4f1ff;--soft:#b9b6dc;--sun:#ffb547;--coral:#ff7a59}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(ellipse at 50% -10%,#3a2368,var(--bg) 55%);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;padding:32px 16px 48px}
+main{max-width:620px;margin:0 auto}
+a{color:inherit}
+.topo{text-align:center;margin-bottom:28px}
+.topo b{font-size:34px;color:var(--sun)}
+h1{font:900 clamp(34px,7vw,48px)/1.05 Archivo,sans-serif;margin:6px 0 10px;letter-spacing:-.02em}
+.topo p{color:var(--soft);margin:0 auto;max-width:30em}
+.lista{display:grid;gap:10px;margin:0 0 28px}
+.item{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
+.item span{font-size:26px;text-align:center}
+.item strong{display:block}
+.item small{color:var(--soft);font-size:14px}
+.preco{background:linear-gradient(135deg,#3a2368,var(--coral) 70%,var(--sun));border-radius:26px;padding:24px;text-align:center;margin-bottom:22px}
+.preco .valor{font:900 52px/1 Archivo,sans-serif}
+.preco p{margin:8px 0 0;opacity:.92}
+ol{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px 20px 20px 40px;margin:0 0 18px}
+ol li{margin:8px 0}
+.pix{font-family:ui-monospace,monospace;background:#10163a;border-radius:10px;padding:2px 8px;overflow-wrap:anywhere}
+.btn{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:999px;background:linear-gradient(90deg,var(--sun),var(--coral));color:#1a0f2a;font:800 17px Archivo,sans-serif;text-decoration:none;margin:10px 0}
+.btn:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+.nota{color:var(--soft);font-size:13px;text-align:center}
+</style>
+</head>
+<body>
+<main>
+  <div class="topo">
+    <b>✦</b>
+    <h1>Acorda Aí Plus</h1>
+    <p>O alarme continua grátis pra sempre. O Plus deixa a viagem e a leitura ainda mais gostosas, e ajuda o app a continuar crescendo.</p>
+  </div>
+
+  <div class="lista">
+    <div class="item"><span>🗺️</span><div><strong>Passaporte de viagens</strong><small>Cada cidade vira um carimbo e o mapa do Brasil vai acendendo.</small></div></div>
+    <div class="item"><span>📚</span><div><strong>Estante sem limite</strong><small>Quantos livros quiser, e a estante dos terminados com madeira, plantas e luz.</small></div></div>
+    <div class="item"><span>📊</span><div><strong>Estatísticas avançadas</strong><small>Calendário de leitura, horário favorito e ritmo de páginas por hora.</small></div></div>
+    <div class="item"><span>🏆</span><div><strong>Desafio do ano e conquistas</strong><small>Meta de livros no ano e selos pra colecionar.</small></div></div>
+    <div class="item"><span>🌧️</span><div><strong>Sons pra ler</strong><small>Chuva, trem nos trilhos, lareira e café.</small></div></div>
+    <div class="item"><span>🌅</span><div><strong>Despertar suave e toques exclusivos</strong><small>O som sobe aos poucos; passarinhos, sino de estação e marimba.</small></div></div>
+    <div class="item"><span>🌌</span><div><strong>Céus exclusivos e ícones</strong><small>Aurora, chuva de meteoros, praia e cerrado; ícones alternativos.</small></div></div>
+    <div class="item"><span>🎮</span><div><strong>Jogos extras</strong><small>Fases extras, Paciência tirando 3 e visuais especiais.</small></div></div>
+  </div>
+
+  <div class="preco">
+    <div class="valor">R$ 19,90</div>
+    <p>pagamento único · vale pra sempre</p>
+  </div>
+
+  <ol>
+    <li>Pague pelo Pix: <span class="pix" id="pix">em breve</span></li>
+    <li>Envie o comprovante e seu nome <span id="contatoTexto">pelo contato abaixo</span>.</li>
+    <li>Você recebe um código. No app, vá em <strong>Ajustes → Acorda Aí Plus</strong> e cole o código.</li>
+  </ol>
+  <a class="btn" id="contato" href="#">Enviar comprovante</a>
+  <p class="nota">O código funciona sem internet e fica salvo no seu celular.</p>
+</main>
+<script>
+{
+  // Configuração de pagamento: preencha com seus dados
+  const CHAVE_PIX = '';
+  const WHATSAPP = ''; // só números, com DDD. Ex: 5545999999999
+  if (CHAVE_PIX) document.getElementById('pix').textContent = CHAVE_PIX;
+  const c = document.getElementById('contato');
+  if (WHATSAPP) {
+    c.href = 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent('Oi! Paguei o Acorda Aí Plus. Segue o comprovante. Meu nome é: ');
+    document.getElementById('contatoTexto').textContent = 'pelo WhatsApp';
+  } else {
+    c.textContent = 'Pagamento abre em breve';
+    c.removeAttribute('href');
+  }
+}
+</script>
+</body>
+</html>
