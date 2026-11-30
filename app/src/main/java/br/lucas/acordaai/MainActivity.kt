@@ -212,6 +212,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         CeuBus.atualizarClima(this)
+        PixPendente.conferir(this)
         versao++
     }
 

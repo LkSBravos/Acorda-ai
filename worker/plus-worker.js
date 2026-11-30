@@ -1,0 +1,98 @@
+// Acorda Aí Plus — Cloudflare Worker
+// Cria a cobrança Pix no Mercado Pago, confere o pagamento e devolve o código do Plus assinado.
+//
+// Variáveis secretas (Settings → Variables and Secrets do Worker):
+//   MP_ACCESS_TOKEN   → Access Token de produção do Mercado Pago (o mesmo do outro jogo serve)
+//   PLUS_PRIVATE_JWK  → chave privada do Plus (conteúdo do arquivo que o Claude mandou)
+
+const PRECO = 19.90;
+const DESCRICAO = 'Acorda Aí Plus (vitalício)';
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+};
+
+const json = (dados, status = 200) =>
+  new Response(JSON.stringify(dados), { status, headers: { 'Content-Type': 'application/json', ...CORS } });
+
+const b64u = (buf) =>
+  btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+async function assinar(env, nome, id) {
+  const jwk = JSON.parse(env.PLUS_PRIVATE_JWK);
+  const chave = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const dados = new TextEncoder().encode(JSON.stringify({ n: nome, i: String(id), t: Date.now() }));
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, chave, dados);
+  return 'ACORDA-' + b64u(dados) + '.' + b64u(sig);
+}
+
+async function mp(env, caminho, opcoes = {}) {
+  const r = await fetch('https://api.mercadopago.com' + caminho, {
+    ...opcoes,
+    headers: { Authorization: `Bearer ${env.MP_ACCESS_TOKEN}`, 'Content-Type': 'application/json', ...(opcoes.headers || {}) },
+  });
+  return r.json();
+}
+
+const pago = (p) =>
+  p && p.status === 'approved' && Number(p.transaction_amount) >= PRECO - 0.01 && String(p.external_reference || '').startsWith('plus:');
+
+const nomeDe = (p) => (p.metadata && p.metadata.nome) || (p.payer && p.payer.first_name) || 'Apoiador';
+
+export default {
+  async fetch(req, env) {
+    if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
+    const url = new URL(req.url);
+
+    try {
+      // 1) cria a cobrança Pix
+      if (url.pathname === '/criar' && req.method === 'POST') {
+        const { email, nome } = await req.json();
+        const mail = String(email || '').trim().toLowerCase();
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) return json({ erro: 'E-mail inválido' }, 400);
+        const expira = new Date(Date.now() + 30 * 60 * 1000).toISOString().replace('Z', '+00:00');
+        const p = await mp(env, '/v1/payments', {
+          method: 'POST',
+          headers: { 'X-Idempotency-Key': crypto.randomUUID() },
+          body: JSON.stringify({
+            transaction_amount: PRECO,
+            description: DESCRICAO,
+            payment_method_id: 'pix',
+            date_of_expiration: expira,
+            external_reference: 'plus:' + mail,
+            metadata: { nome: String(nome || '').slice(0, 40) },
+            payer: { email: mail, first_name: String(nome || 'Cliente').slice(0, 40) },
+          }),
+        });
+        const td = p.point_of_interaction && p.point_of_interaction.transaction_data;
+        if (!td) return json({ erro: 'Não consegui criar o Pix', detalhe: p.message || null }, 502);
+        return json({ id: p.id, valor: PRECO, copiaecola: td.qr_code, qr: td.qr_code_base64 });
+      }
+
+      // 2) confere se foi pago; se sim, devolve o código
+      if (url.pathname === '/status') {
+        const id = url.searchParams.get('id');
+        if (!id || !/^\d+$/.test(id)) return json({ erro: 'id inválido' }, 400);
+        const p = await mp(env, '/v1/payments/' + id);
+        if (pago(p)) return json({ status: 'approved', codigo: await assinar(env, nomeDe(p), p.id) });
+        return json({ status: p.status || 'desconhecido' });
+      }
+
+      // 3) restaurar compra pelo e-mail (ex.: depois de reinstalar o app)
+      if (url.pathname === '/restaurar') {
+        const mail = String(url.searchParams.get('email') || '').trim().toLowerCase();
+        if (!mail) return json({ erro: 'Informe o e-mail' }, 400);
+        const r = await mp(env, '/v1/payments/search?sort=date_created&criteria=desc&external_reference=' + encodeURIComponent('plus:' + mail));
+        const p = (r.results || []).find(pago);
+        if (!p) return json({ status: 'nao_encontrado' });
+        return json({ status: 'approved', codigo: await assinar(env, nomeDe(p), p.id) });
+      }
+
+      return json({ ok: true, app: 'Acorda Aí Plus' });
+    } catch (e) {
+      return json({ erro: 'Falha no servidor' }, 500);
+    }
+  },
+};

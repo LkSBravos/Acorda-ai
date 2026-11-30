@@ -46,6 +46,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.asImageBitmap
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.math.BigInteger
@@ -181,19 +183,17 @@ fun TelaPlus(fechar: () -> Unit) {
             }
         }
         if (!ativo) {
-            Button(
-                onClick = { try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("${Grupos.SITE}/plus.html"))) } catch (_: Exception) {} },
-                shape = RoundedCornerShape(20.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Sol, contentColor = Noite),
-                modifier = Modifier.fillMaxWidth().height(60.dp)
-            ) { Text("Quero o Plus · R$ 19,90 vitalício", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold) }
-            Text("Pagamento único pelo Pix. Você recebe um código pra colar aqui.", color = TextoSuave, fontSize = 12.5.sp,
-                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            Column(
+            CompraPlus()
+            var mostrarCodigo by remember { mutableStateOf(false) }
+            Text(
+                if (mostrarCodigo) "Ativar com código" else "Tenho um código de ativação",
+                color = TextoSuave, fontSize = 13.sp, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().clickable { mostrarCodigo = !mostrarCodigo }.padding(6.dp)
+            )
+            if (mostrarCodigo) Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Cartao).border(1.dp, CartaoBorda, RoundedCornerShape(20.dp)).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Já tenho um código", color = Color.White, fontWeight = FontWeight.Bold)
                 OutlinedTextField(
                     codigo, { codigo = it; erro = null }, placeholder = { Text("ACORDA-…") }, maxLines = 4,
                     shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),
@@ -236,4 +236,190 @@ fun ChamadaPlus(texto: String) {
 @Composable
 fun BoxPlusBloqueado(modifier: Modifier = Modifier) {
     Box(modifier.size(1.dp))
+}
+
+// ======================= COMPRA AUTOMÁTICA (Pix pelo Mercado Pago) =======================
+
+object PlusApi {
+    private const val CONFIG = "https://raw.githubusercontent.com/LkSBravos/Acorda-ai/main/docs/config.json"
+    @Volatile private var base: String? = null
+
+    private fun http(url: String, corpo: String? = null): JSONObject {
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        c.connectTimeout = 12000; c.readTimeout = 20000
+        if (corpo != null) {
+            c.requestMethod = "POST"; c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(corpo.toByteArray()) }
+        }
+        val stream = if (c.responseCode in 200..299) c.inputStream else c.errorStream
+        val texto = stream?.bufferedReader()?.use { it.readText() } ?: "{}"
+        c.disconnect()
+        return JSONObject(texto)
+    }
+
+    /** Endereço do servidor (fica num arquivo do GitHub, dá pra trocar sem atualizar o app). */
+    fun base(): String? {
+        base?.let { return it }
+        return try {
+            http(CONFIG).optString("plus_api").trim().trimEnd('/').ifEmpty { null }?.also { base = it }
+        } catch (_: Exception) { null }
+    }
+
+    fun criar(email: String, nome: String): JSONObject {
+        val b = base() ?: error("sem servidor")
+        return http("$b/criar", JSONObject().put("email", email).put("nome", nome).toString())
+    }
+
+    fun status(id: String): JSONObject = http("${base() ?: error("sem servidor")}/status?id=$id")
+
+    fun restaurar(email: String): JSONObject =
+        http("${base() ?: error("sem servidor")}/restaurar?email=" + java.net.URLEncoder.encode(email, "UTF-8"))
+}
+
+/** Guarda um Pix pendente pra conferir depois, mesmo se a pessoa fechar o app. */
+object PixPendente {
+    private fun sp(ctx: Context) = ctx.applicationContext.getSharedPreferences("plus", Context.MODE_PRIVATE)
+    fun salvar(ctx: Context, id: String, copia: String, qr: String) =
+        sp(ctx).edit().putString("pix_id", id).putString("pix_copia", copia).putString("pix_qr", qr).putLong("pix_em", System.currentTimeMillis()).apply()
+    fun id(ctx: Context): String? = sp(ctx).getString("pix_id", null)?.takeIf { System.currentTimeMillis() - sp(ctx).getLong("pix_em", 0) < 24 * 3600_000L }
+    fun copia(ctx: Context) = sp(ctx).getString("pix_copia", "") ?: ""
+    fun qr(ctx: Context) = sp(ctx).getString("pix_qr", "") ?: ""
+    fun limpar(ctx: Context) = sp(ctx).edit().remove("pix_id").remove("pix_copia").remove("pix_qr").apply()
+
+    /** Confere em segundo plano (ao abrir o app). */
+    fun conferir(ctx: Context) {
+        if (Plus.ativo.value) return
+        val id = id(ctx) ?: return
+        val app = ctx.applicationContext
+        Thread {
+            try {
+                val r = PlusApi.status(id)
+                if (r.optString("status") == "approved" && Plus.ativar(app, r.optString("codigo"))) {
+                    limpar(app); Sino.tocar(); ErroBus.msg.value = "Pagamento confirmado! Plus ativado ✦"
+                }
+            } catch (_: Exception) {}
+        }.start()
+    }
+}
+
+@Composable
+fun CompraPlus() {
+    val ctx = LocalContext.current
+    val escopo = androidx.compose.runtime.rememberCoroutineScope()
+    var email by remember { mutableStateOf(ctx.getSharedPreferences("plus", Context.MODE_PRIVATE).getString("email", "") ?: "") }
+    var nome by remember { mutableStateOf(Grupos.meuNome(ctx)) }
+    var pixId by remember { mutableStateOf(PixPendente.id(ctx)) }
+    var carregando by remember { mutableStateOf(false) }
+    var aviso by remember { mutableStateOf<String?>(null) }
+    val campo = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Sol, unfocusedBorderColor = CartaoBorda, cursorColor = Sol,
+        focusedTextColor = Color.White, unfocusedTextColor = Color.White
+    )
+
+    // confere o pagamento a cada 4 segundos enquanto o Pix está na tela
+    androidx.compose.runtime.LaunchedEffect(pixId) {
+        val id = pixId ?: return@LaunchedEffect
+        repeat(450) {
+            val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { try { PlusApi.status(id) } catch (_: Exception) { null } }
+            when (r?.optString("status")) {
+                "approved" -> {
+                    if (Plus.ativar(ctx, r.optString("codigo"))) {
+                        PixPendente.limpar(ctx); Sino.tocar(); ErroBus.msg.value = "Pagamento confirmado! Plus ativado ✦"
+                    }
+                    return@LaunchedEffect
+                }
+                "cancelled", "rejected", "expired" -> { PixPendente.limpar(ctx); pixId = null; aviso = "O Pix expirou. Gere um novo."; return@LaunchedEffect }
+            }
+            kotlinx.coroutines.delay(4000)
+        }
+    }
+
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Cartao).border(1.dp, CartaoBorda, RoundedCornerShape(24.dp)).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        if (pixId == null) {
+            Text("R$ 19,90 · pagamento único", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Pague pelo Pix aqui mesmo. O Plus é liberado na hora, sozinho.", color = TextoSuave, fontSize = 13.sp, textAlign = TextAlign.Center)
+            OutlinedTextField(nome, { nome = it.take(40) }, label = { Text("Seu nome") }, singleLine = true,
+                shape = RoundedCornerShape(14.dp), colors = campo, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(email, { email = it.trim() }, label = { Text("Seu e-mail") }, singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Email),
+                shape = RoundedCornerShape(14.dp), colors = campo, modifier = Modifier.fillMaxWidth())
+            Text("O e-mail serve pra recuperar o Plus se você trocar de celular.", color = TextoSuave, fontSize = 11.5.sp, textAlign = TextAlign.Center)
+            aviso?.let { Text(it, color = CorPausa, fontSize = 13.sp, textAlign = TextAlign.Center) }
+            Button(
+                onClick = {
+                    carregando = true; aviso = null
+                    ctx.getSharedPreferences("plus", Context.MODE_PRIVATE).edit().putString("email", email).apply()
+                    escopo.launch {
+                        val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { try { PlusApi.criar(email, nome) } catch (e: Exception) { null } }
+                        carregando = false
+                        if (r == null) {
+                            if (PlusApi.base() == null) {
+                                try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("${Grupos.SITE}/plus.html"))) } catch (_: Exception) {}
+                            } else aviso = "Sem conexão. Tente de novo."
+                        } else if (r.has("erro")) aviso = r.optString("erro")
+                        else {
+                            val id = r.optLong("id").toString()
+                            PixPendente.salvar(ctx, id, r.optString("copiaecola"), r.optString("qr"))
+                            pixId = id
+                        }
+                    }
+                },
+                enabled = !carregando && email.contains("@") && email.contains("."),
+                shape = RoundedCornerShape(20.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Sol, contentColor = Noite),
+                modifier = Modifier.fillMaxWidth().height(58.dp)
+            ) { Text(if (carregando) "Gerando Pix…" else "Pagar com Pix", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold) }
+            Text(
+                "Já comprei: restaurar pelo e-mail", color = Sol, fontSize = 13.sp,
+                modifier = Modifier.clickable {
+                    if (!email.contains("@")) { aviso = "Digite o e-mail usado na compra"; return@clickable }
+                    carregando = true
+                    escopo.launch {
+                        val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { try { PlusApi.restaurar(email) } catch (_: Exception) { null } }
+                        carregando = false
+                        if (r?.optString("status") == "approved" && Plus.ativar(ctx, r.optString("codigo"))) {
+                            Sino.tocar(); ErroBus.msg.value = "Compra restaurada! Plus ativado ✦"
+                        } else aviso = if (r == null) "Sem conexão. Tente de novo." else "Não achei compra aprovada com esse e-mail."
+                    }
+                }.padding(6.dp)
+            )
+        } else {
+            val qr = remember(pixId) {
+                try {
+                    val b = Base64.decode(PixPendente.qr(ctx), Base64.DEFAULT)
+                    android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size)?.asImageBitmap()
+                } catch (_: Exception) { null }
+            }
+            Text("Pague R$ 19,90 pelo Pix", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Copie o código e cole no app do seu banco (Pix copia e cola), ou leia o QR em outro celular.",
+                color = TextoSuave, fontSize = 13.sp, textAlign = TextAlign.Center)
+            if (qr != null) {
+                Box(Modifier.size(210.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(10.dp)) {
+                    androidx.compose.foundation.Image(qr, "QR do Pix", modifier = Modifier.fillMaxSize())
+                }
+            }
+            Button(
+                onClick = {
+                    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("Pix", PixPendente.copia(ctx)))
+                    ErroBus.msg.value = "Código Pix copiado!"
+                },
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Sol, contentColor = Noite),
+                modifier = Modifier.fillMaxWidth().height(54.dp)
+            ) { Text("Copiar código Pix", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.CircularProgressIndicator(color = Sol, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(10.dp))
+                Text("Esperando o pagamento… o Plus libera sozinho.", color = Color.White, fontSize = 13.5.sp)
+            }
+            Text("Cancelar", color = TextoSuave, fontSize = 13.sp,
+                modifier = Modifier.clickable { PixPendente.limpar(ctx); pixId = null }.padding(6.dp))
+        }
+    }
 }
