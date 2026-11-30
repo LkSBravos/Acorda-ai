@@ -821,7 +821,7 @@ fun AbaAjustes(prefs: Prefs, versao: Int, acoes: Acoes) {
         LinhaSwitch("Avisar a cidade atual", "Notificação a cada cidade que você passa", avisoCidade) {
             avisoCidade = it; prefs.avisoCidade = it
         }
-        LinhaSwitch("Falar o nome da cidade", "Voz anuncia: \"Passando por Toledo, Paraná\"", falarCidade) {
+        LinhaSwitch("Falar o nome da cidade", "Voz anuncia: \"Passando por Campinas, São Paulo\"", falarCidade) {
             falarCidade = it; prefs.falarCidade = it
         }
         LinhaSwitch("Alarme se o GPS perder sinal", "Estima a chegada e toca se estiver perto", alertaSinal) {
