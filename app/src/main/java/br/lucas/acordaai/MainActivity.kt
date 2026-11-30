@@ -288,7 +288,12 @@ fun TelaPrincipal(prefs: Prefs, versao: Int, acoes: Acoes) {
         if (a != null) {
             Box(Modifier.fillMaxSize().systemBarsPadding()) {
                 when {
-                    a.startsWith("livro:") -> TelaLeitor(a.removePrefix("livro:")) { aberto = null }
+                    a.startsWith("livro:") -> {
+                        val id = a.removePrefix("livro:")
+                        val ctx = LocalContext.current
+                        val tipo = remember(id) { Biblioteca.livro(ctx, id)?.tipo }
+                        if (tipo == "fisico") TelaFoco(id) { aberto = null } else TelaLeitor(id) { aberto = null }
+                    }
                     a.startsWith("jogo:") -> TelaJogo(Jogo.valueOf(a.removePrefix("jogo:"))) { aberto = null }
                 }
             }

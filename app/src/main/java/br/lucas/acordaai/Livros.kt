@@ -84,6 +84,14 @@ object Biblioteca {
         salvar(ctx, livros(ctx).filter { it.id != id })
     }
 
+    /** Livro de papel: só guarda o nome (e páginas, se a pessoa informar). */
+    fun adicionarFisico(ctx: Context, titulo: String): Livro {
+        livros(ctx).firstOrNull { it.tipo == "fisico" && it.titulo.equals(titulo.trim(), ignoreCase = true) }?.let { return it }
+        val l = Livro(UUID.randomUUID().toString().take(12), "", titulo.trim(), "fisico")
+        salvar(ctx, listOf(l) + livros(ctx))
+        return l
+    }
+
     fun capa(ctx: Context, id: String) = File(File(ctx.filesDir, "capas").apply { mkdirs() }, "$id.png")
 
     /** Adiciona um arquivo (roda em segundo plano). */

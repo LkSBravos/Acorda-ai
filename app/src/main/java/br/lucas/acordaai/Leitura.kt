@@ -95,6 +95,7 @@ fun AbaLeitura(abrirLivro: (String) -> Unit, adicionarLivro: () -> Unit) {
     val seq = remember(v) { Biblioteca.sequencia(ctx) }
     val hoje = semana.last().second
     var secao by remember { mutableIntStateOf(0) }
+    var escolher by remember { mutableStateOf(false) }
 
     TituloAba("Leitura", "Leia no caminho e acompanhe seu tempo")
 
@@ -126,7 +127,20 @@ fun AbaLeitura(abrirLivro: (String) -> Unit, adicionarLivro: () -> Unit) {
             }
         }
         BarrasSemana(semana, meta, Modifier.fillMaxWidth().height(96.dp))
+        val ativo = remember(v) { Foco.livroAtivo(ctx)?.let { Biblioteca.livro(ctx, it) } }
+        Button(
+            onClick = { if (ativo != null) abrirLivro(ativo.id) else escolher = true },
+            shape = RoundedCornerShape(20.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Sol, contentColor = Noite),
+            modifier = Modifier.fillMaxWidth().height(56.dp)
+        ) {
+            Text(
+                if (ativo != null) "▶  Continuar: ${ativo.titulo}" else "▶  Iniciar leitura",
+                fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
     }
+    if (escolher) DialogoIniciarLeitura({ escolher = false }, abrirLivro)
 
     Chips(listOf("Meus livros" to (secao == 0), "Grupo de leitura" to (secao == 1))) { secao = it }
 
@@ -235,9 +249,10 @@ fun CartaoLivro(l: Livro, abrir: () -> Unit) {
             Text(l.titulo, color = Color.White, fontSize = 15.5.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 buildString {
-                    append(l.tipo.uppercase())
-                    if (l.tipo == "pdf" && l.total > 0) append(" · pág. ${l.posicao + 1} de ${l.total}")
-                    else append(" · ${(l.progresso * 100).toInt()}%")
+                    append(if (l.tipo == "fisico") "Livro físico" else l.tipo.uppercase())
+                    if ((l.tipo == "pdf" || l.tipo == "fisico") && l.total > 0) append(" · pág. ${l.posicao + 1} de ${l.total}")
+                    else if (l.tipo == "fisico" && l.posicao > 0) append(" · parou na pág. ${l.posicao + 1}")
+                    else if (l.tipo != "fisico") append(" · ${(l.progresso * 100).toInt()}%")
                 },
                 color = TextoSuave, fontSize = 12.sp
             )
@@ -380,8 +395,10 @@ fun TelaLeitor(livroId: String, fechar: () -> Unit) {
     val livro = remember { Biblioteca.livro(ctx, livroId) }
     if (livro == null) { LaunchedEffect(Unit) { fechar() }; return }
 
-    var segundos by remember { mutableIntStateOf(0) }
-    var rodando by remember { mutableStateOf(true) }
+    var abrindo by remember { mutableStateOf(Foco.livroAtivo(ctx) != livroId) }
+    var fechando by remember { mutableStateOf<Int?>(null) }
+    var agora by remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
+    var pausado by remember { mutableStateOf(false) }
     var pausadoPorSair by remember { mutableStateOf(false) }
     var perguntar by remember { mutableStateOf(false) }
     var aviso by remember { mutableStateOf<String?>(null) }
@@ -389,12 +406,15 @@ fun TelaLeitor(livroId: String, fechar: () -> Unit) {
     var fonte by remember { mutableIntStateOf(18) }
     val estado = rememberLazyListState(initialFirstVisibleItemIndex = livro.posicao.coerceAtLeast(0))
 
-    // cronômetro (pausa quando você sai do app, como no Flipd)
-    LaunchedEffect(rodando) { while (rodando) { delay(1000); segundos++ } }
+    LaunchedEffect(Unit) {
+        Foco.iniciar(ctx, livroId)
+        while (true) { agora = System.currentTimeMillis(); pausado = Foco.pausado(ctx); delay(250) }
+    }
+    // pausa quando você sai do app, como no Flipd
     val dono = LocalLifecycleOwner.current
     DisposableEffect(dono) {
         val obs = LifecycleEventObserver { _, e ->
-            if (e == Lifecycle.Event.ON_STOP && rodando) { rodando = false; pausadoPorSair = true }
+            if (e == Lifecycle.Event.ON_STOP && fechando == null && !Foco.pausado(ctx)) { Foco.pausar(ctx); pausadoPorSair = true }
         }
         dono.lifecycle.addObserver(obs)
         onDispose { dono.lifecycle.removeObserver(obs) }
@@ -402,7 +422,6 @@ fun TelaLeitor(livroId: String, fechar: () -> Unit) {
     val view = LocalView.current
     DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
 
-    // guarda a página atual
     LaunchedEffect(estado) {
         snapshotFlow { estado.firstVisibleItemIndex }.collect { i ->
             Biblioteca.livro(ctx, livroId)?.let { if (it.posicao != i) Biblioteca.atualizar(ctx, it.copy(posicao = i)) }
@@ -410,49 +429,57 @@ fun TelaLeitor(livroId: String, fechar: () -> Unit) {
     }
     LaunchedEffect(aviso) { if (aviso != null) { delay(2500); aviso = null } }
 
-    fun salvar() {
-        if (segundos < 10) { aviso = "Leia mais um pouquinho antes de salvar"; return }
-        Sino.tocar()
-        Biblioteca.registrarSessao(ctx, livroId, segundos, estado.firstVisibleItemIndex)
-        aviso = "Salvo! +${formatarDuracao(max(1, segundos / 60))} de leitura"
-        segundos = 0
-    }
+    val lido = Foco.lidoMs(ctx, agora)
+    val pausaAtual = Foco.pausaAtualMs(ctx, agora)
 
-    BackHandler { if (segundos >= 30) perguntar = true else fechar() }
+    fun finalizar() {
+        val s = Foco.finalizar(ctx)
+        if (s >= 10) Biblioteca.registrarSessao(ctx, livroId, s, estado.firstVisibleItemIndex)
+        fechando = s
+    }
+    fun sair() { if (lido >= 30_000) perguntar = true else { Foco.finalizar(ctx); fechar() } }
+
+    BackHandler(enabled = fechando == null) { sair() }
 
     val fundo = if (livro.tipo == "pdf") Color(0xFF2A2F45) else if (temaClaro) Color(0xFFF6EFDF) else Color(0xFF12152E)
     val tinta = if (temaClaro) Color(0xFF2B2416) else Color(0xFFE6E3F5)
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(fundo)) {
-        // barra superior com o cronômetro
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().background(Noite).padding(horizontal = 8.dp, vertical = 8.dp)
         ) {
             Icon(Icones.Voltar, "Voltar", tint = Color.White,
-                modifier = Modifier.clip(CircleShape).clickable { if (segundos >= 30) perguntar = true else fechar() }.padding(8.dp))
+                modifier = Modifier.clip(CircleShape).clickable { sair() }.padding(8.dp))
             Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
                 Text(livro.titulo, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    if (pausadoPorSair && !rodando) "Pausado: você saiu do app" else if (rodando) "Lendo…" else "Pausado",
-                    color = TextoSuave, fontSize = 11.sp
+                    if (pausado && pausadoPorSair) "Pausado: você saiu do app" else if (pausado) "Pausado" else "Lendo…",
+                    color = if (pausado) CorPausa else TextoSuave, fontSize = 11.sp
                 )
             }
-            Box(
-                Modifier.clip(RoundedCornerShape(12.dp)).background(if (rodando) Sol.copy(alpha = 0.18f) else CartaoBorda)
-                    .clickable { rodando = !rodando; pausadoPorSair = false }.padding(horizontal = 10.dp, vertical = 6.dp)
+            Column(
+                horizontalAlignment = Alignment.End,
+                modifier = Modifier.clip(RoundedCornerShape(12.dp))
+                    .clickable {
+                        if (pausado) { Foco.continuar(ctx); pausadoPorSair = false } else Foco.pausar(ctx)
+                        pausado = !pausado
+                    }
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
             ) {
                 Text(
-                    (if (rodando) "⏸ " else "▶ ") + relogio(segundos),
-                    color = if (rodando) Sol else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace
+                    (if (pausado) "▶ " else "❚❚ ") + relogioLongo(lido), style = EstiloRelogio, fontSize = 19.sp,
+                    color = if (pausado) Color.White.copy(alpha = 0.5f) else Color.White
                 )
+                if (pausado) Text(relogioLongo(pausaAtual), style = EstiloRelogio, fontSize = 15.sp, color = CorPausa)
             }
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(4.dp))
             Button(
-                onClick = { salvar() }, shape = RoundedCornerShape(12.dp),
+                onClick = { finalizar() }, shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Sol, contentColor = Noite),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-            ) { Text("Salvar", fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+            ) { Text("Finalizar", fontWeight = FontWeight.Bold, fontSize = 14.sp) }
         }
 
         Box(Modifier.weight(1f)) {
@@ -465,7 +492,6 @@ fun TelaLeitor(livroId: String, fechar: () -> Unit) {
             }
         }
 
-        // rodapé
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().background(Noite).padding(horizontal = 14.dp, vertical = 8.dp)
@@ -482,17 +508,19 @@ fun TelaLeitor(livroId: String, fechar: () -> Unit) {
             }
         }
     }
+    if (abrindo) AberturaLivro(livro.titulo) { abrindo = false }
+    fechando?.let { s -> FechamentoLivro(livro.titulo, s) { fechar() } }
+    }
 
     if (perguntar) {
         AlertDialog(
             onDismissRequest = { perguntar = false },
-            title = { Text("Salvar ${formatarDuracao(max(1, segundos / 60))} de leitura?") },
-            text = { Text("Seu tempo entra na meta do dia e no placar do grupo.") },
-            confirmButton = { TextButton(onClick = { salvar(); perguntar = false; fechar() }) { Text("Salvar e sair", color = Sol) } },
+            title = { Text("Finalizar a leitura?") },
+            text = { Text("Você leu ${relogioLongo(lido)}. Dá pra salvar agora ou continuar depois de onde parou.") },
+            confirmButton = { TextButton(onClick = { perguntar = false; finalizar() }) { Text("Finalizar e salvar", color = Sol) } },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { perguntar = false; fechar() }) { Text("Descartar", color = TextoSuave) }
-                    TextButton(onClick = { perguntar = false }) { Text("Continuar lendo", color = Color.White) }
+                    TextButton(onClick = { perguntar = false; Foco.pausar(ctx); fechar() }) { Text("Continuar depois", color = Color.White) }
                 }
             },
             containerColor = Cartao, titleContentColor = Color.White, textContentColor = TextoSuave
