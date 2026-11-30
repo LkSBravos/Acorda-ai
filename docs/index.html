@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acorda Aí</title>
+<meta name="description" content="Alarme por GPS para viagens de ônibus: durma tranquilo e acorde antes de chegar na sua cidade.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  occasion: landing page de um app pessoal, calmo e noturno, com um toque de alegria no amanhecer
+   IDEA   a janela do ônibus de madrugada: estrada escura, cidades passando, o sol nascendo no destino
+   PICTURE cena noturna larga: céu, lua, morros em camadas, ônibus com janelas acesas indo até o pino do destino que brilha
+   COLOUR noite índigo profundo, amanhecer coral→dourado como acento, texto claro; mesmo mundo nos dois temas
+   TYPE   Archivo 900 (letreiro de ônibus) + Inter
+   LAYOUT título no canto do céu sobre a cena em tela cheia; abaixo, faixas: rota de como funciona, recursos, instalação, dúvidas */
+:root{color-scheme:dark;--bg:#0d0f2b;--bg2:#161a45;--ink:#f4f1ff;--soft:#b9b6dc;--line:#2c3170;--sun:#ffb547;--coral:#ff7a59;--card:#151946}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h2{font-size:clamp(30px,4.4vw,46px);font-weight:900}
+h3{font-size:19px;font-weight:800}
+p{margin:0}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding-block:clamp(44px,6vw,88px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+nav{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:12px max(5vw,16px);background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;font:900 20px Archivo,sans-serif;text-decoration:none}
+.logo svg{width:34px;height:34px}
+nav .links{display:flex;gap:18px;flex-wrap:wrap;margin-left:auto;font-size:15px}
+nav .links a{text-decoration:none;color:var(--soft)}
+nav .links a:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:12px 26px;border-radius:999px;background:linear-gradient(90deg,var(--sun),var(--coral));color:#1a0f2a;font:800 17px Archivo,sans-serif;text-decoration:none;border:0;cursor:pointer;box-shadow:0 8px 24px -10px var(--coral)}
+.btn:hover{filter:brightness(1.06)}
+.btn:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+.btn.sm{min-height:40px;padding:8px 18px;font-size:15px}
+.hero{position:relative;overflow:hidden;min-height:min(92svh,780px);display:grid;align-items:start}
+.scene{position:absolute;inset:0;width:100%;height:100%}
+.hero .txt{position:relative;padding:clamp(36px,7vw,96px) max(5vw,16px) 0;max-width:640px}
+.hero h1{font-size:clamp(44px,7.6vw,84px);font-weight:900}
+.hero h1 span{display:block;color:var(--sun)}
+.hero p{font-size:clamp(17px,1.8vw,20px);color:var(--soft);margin:18px 0 26px;max-width:30em}
+.meta{font-size:14px;color:var(--soft);margin-top:12px}
+.route{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:40px;position:relative}
+.route::before{content:"";position:absolute;left:12.5%;right:12.5%;top:27px;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--line),var(--sun))}
+.stop{text-align:center;padding:0 12px;position:relative}
+.dot{width:60px;height:60px;border-radius:50%;margin:0 auto 16px;display:grid;place-items:center;background:var(--bg2);border:3px solid var(--line);position:relative}
+.stop:last-child .dot{border-color:var(--sun);background:var(--sun)}
+.dot svg{width:28px;height:28px}
+.stop p{color:var(--soft);font-size:15px;margin-top:8px}
+.feat{background:linear-gradient(180deg,var(--bg),var(--bg2))}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:36px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:24px}
+.card svg{width:44px;height:44px;margin-bottom:14px}
+.card p{color:var(--soft);font-size:15.5px;margin-top:8px}
+.card.big{grid-column:span 2;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:center}
+.notif{background:#f4f1ff;color:#1b1840;border-radius:18px;padding:14px 16px;font-size:14px;box-shadow:0 14px 30px -14px #000;display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;margin-bottom:10px}
+.notif b{display:block;font-size:14.5px}
+.notif i{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--sun),var(--coral));display:block}
+.notif small{color:#5b5880}
+.install{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:48px;align-items:start}
+ol.steps{list-style:none;padding:0;margin:26px 0 0;counter-reset:s}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;padding:16px 0;border-top:1px solid var(--line)}
+ol.steps li::before{content:counter(s);width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--bg2);border:2px solid var(--sun);color:var(--sun);font:900 18px Archivo,sans-serif}
+ol.steps p{color:var(--soft);font-size:15.5px;margin-top:4px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px;position:sticky;top:90px}
+.box h3{margin-bottom:10px}
+.box ul{margin:12px 0 22px;padding-left:20px;color:var(--soft)}
+.box li{margin:6px 0}
+details{border-top:1px solid var(--line);padding:18px 0}
+details:last-child{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font:700 18px Archivo,sans-serif;list-style:none;display:flex;justify-content:space-between;gap:16px}
+summary::after{content:"+";color:var(--sun);font-size:24px;line-height:1}
+details[open] summary::after{content:"–"}
+details p{color:var(--soft);margin-top:10px;max-width:62em}
+.faq{max-width:860px}
+.cta{text-align:center;background:radial-gradient(ellipse at 50% 120%,#ff7a5966,transparent 60%),var(--bg2)}
+.cta p{color:var(--soft);margin:14px auto 26px;max-width:34em}
+footer{padding:28px max(5vw,16px);color:var(--soft);font-size:14px;display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between;border-top:1px solid var(--line)}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.card.big{grid-column:span 2}.install{grid-template-columns:minmax(0,1fr)}.box{position:static}}
+@media(max-width:600px){nav .links{display:none}nav .btn{margin-left:auto}.hero{min-height:680px}.route{grid-template-columns:minmax(0,1fr);gap:22px}.route::before{left:29px;right:auto;top:30px;bottom:30px;width:6px;height:auto;background:linear-gradient(180deg,var(--line),var(--sun))}.stop{display:grid;grid-template-columns:60px minmax(0,1fr);gap:16px;text-align:left;padding:0}.dot{margin:0}.grid{grid-template-columns:minmax(0,1fr)}.card.big{grid-column:auto;grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.bus,.ring{animation:none!important}}
+.bus{animation:roda 5s ease-in-out infinite alternate}
+@keyframes roda{from{transform:translateX(-14px)}to{transform:translateX(14px)}}
+.ring{animation:pulsa 2.2s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes pulsa{from{opacity:.8;transform:scale(.6)}to{opacity:0;transform:scale(1.8)}}
+</style>
+</head>
+<body>
+
+<nav>
+  <a class="logo" href="#topo" aria-label="Acorda Aí, início">
+    <svg viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="26" fill="#1b2a6b"/><path fill="#ffb547" d="M54 25C41.3 25 32 34.3 32 46.5 32 62 54 83 54 83s22-21 22-36.5C76 34.3 66.7 25 54 25Z"/><circle cx="54" cy="46.5" r="12" fill="#0d0f2b"/><circle cx="59.5" cy="42" r="10.5" fill="#ffb547"/></svg>
+    Acorda Aí
+  </a>
+  <div class="links"><a href="#como">Como funciona</a><a href="#recursos">Recursos</a><a href="#instalar">Instalar</a><a href="#duvidas">Dúvidas</a></div>
+  <a class="btn sm" href="LINK_DO_APK">Baixar</a>
+</nav>
+
+<header class="hero" id="topo">
+  <svg class="scene" viewBox="0 0 1600 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="ceu" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0d0f2b"/><stop offset=".55" stop-color="#1a1d55"/><stop offset=".85" stop-color="#5b2f6e"/><stop offset="1" stop-color="#ff7a59"/></linearGradient>
+      <linearGradient id="ceuV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d0f2b" stop-opacity=".9"/><stop offset=".7" stop-color="#0d0f2b" stop-opacity="0"/></linearGradient>
+      <radialGradient id="sol" cx="1" cy=".78" r=".45"><stop offset="0" stop-color="#ffd27a" stop-opacity=".9"/><stop offset=".4" stop-color="#ff7a59" stop-opacity=".35"/><stop offset="1" stop-color="#ff7a59" stop-opacity="0"/></radialGradient>
+      <linearGradient id="vidro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe3a3"/><stop offset="1" stop-color="#ffb547"/></linearGradient>
+      <g id="arv"><path d="M0 0 l14 -46 l14 46Z"/><rect x="12" y="0" width="4" height="8"/></g>
+    </defs>
+    <rect width="1600" height="800" fill="url(#ceu)"/>
+    <rect width="1600" height="800" fill="url(#ceuV)"/>
+    <rect width="1600" height="800" fill="url(#sol)"/>
+    <g id="estrelas" fill="#fff"></g>
+    <circle cx="1080" cy="150" r="46" fill="#fff4d6"/><circle cx="1102" cy="134" r="42" fill="#1a1d55"/>
+    <path d="M0 560 C220 480 380 520 560 470 C760 420 900 500 1100 450 C1280 410 1420 470 1600 430 V800 H0Z" fill="#2a2462" opacity=".9"/>
+    <path d="M0 610 C200 560 420 600 640 560 C860 520 1040 590 1260 545 C1420 515 1520 540 1600 530 V800 H0Z" fill="#1e1a4d"/>
+    <g id="arvores" fill="#141238"></g>
+    <path d="M0 668 H1600 V800 H0Z" fill="#0b0c24"/>
+    <path d="M0 676 H1600" stroke="#2c3170" stroke-width="3"/>
+    <path d="M0 724 H1600" stroke="#ffb547" stroke-width="5" stroke-dasharray="44 40" opacity=".55"/>
+    <!-- destino -->
+    <g transform="translate(1420 470)">
+      <circle class="ring" cx="0" cy="-58" r="56" fill="none" stroke="#ffd27a" stroke-width="5"/>
+      <path d="M0 -118 C-36 -118 -62 -92 -62 -58 C-62 -16 0 40 0 40 C0 40 62 -16 62 -58 C62 -92 36 -118 0 -118Z" fill="#ffb547"/>
+      <path d="M0 -118 C-36 -118 -62 -92 -62 -58 C-62 -30 -36 6 -14 28 C-30 -4 -46 -34 -46 -58 C-46 -90 -26 -112 0 -118Z" fill="#ffd27a"/>
+      <circle cx="0" cy="-60" r="26" fill="#1a1d55"/><circle cx="12" cy="-70" r="23" fill="#ffb547"/>
+      <ellipse cx="0" cy="198" rx="70" ry="10" fill="#000" opacity=".35"/>
+    </g>
+    <!-- ônibus -->
+    <g class="bus" transform="translate(560 560)">
+      <ellipse cx="200" cy="162" rx="230" ry="12" fill="#000" opacity=".4"/>
+      <path d="M0 26 Q0 0 26 0 H384 Q420 0 428 40 L440 118 Q442 140 420 140 H20 Q0 140 0 120Z" fill="#e9e6ff"/>
+      <path d="M0 96 H440 L442 120 Q442 140 420 140 H20 Q0 140 0 120Z" fill="#b9b6dc"/>
+      <path d="M0 86 H438" stroke="#ff7a59" stroke-width="8"/>
+      <g fill="url(#vidro)" id="janelas"></g>
+      <path d="M392 14 H414 Q424 16 428 40 L432 70 H392Z" fill="#ffd27a"/>
+      <rect x="418" y="102" width="20" height="12" rx="4" fill="#fff6cf"/>
+      <path d="M440 108 L640 80 L640 140 Z" fill="#fff6cf" opacity=".12"/>
+      <circle cx="90" cy="140" r="26" fill="#14132e"/><circle cx="90" cy="140" r="11" fill="#6e6a9c"/>
+      <circle cx="352" cy="140" r="26" fill="#14132e"/><circle cx="352" cy="140" r="11" fill="#6e6a9c"/>
+    </g>
+  </svg>
+  <div class="txt">
+    <h1>Durma na viagem. <span>A gente te acorda.</span></h1>
+    <p>Escolha a cidade de destino e pode cochilar. O Acorda Aí segue o GPS do ônibus e toca o seu alarme minutos antes de chegar, mesmo com a tela bloqueada.</p>
+    <a class="btn" href="LINK_DO_APK">
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 3h2v10l3.5-3.5 1.4 1.4L12 16.8 6.1 10.9l1.4-1.4L11 13zM5 19h14v2H5z"/></svg>
+      Baixar para Android
+    </a>
+    <div class="meta">Grátis · Android 8 ou mais novo · funciona sem internet</div>
+  </div>
+</header>
+
+<section class="band" id="como">
+  <div class="wrap">
+    <h2>Como funciona</h2>
+    <div class="route">
+      <div class="stop"><div class="dot"><svg viewBox="0 0 24 24"><path fill="#ffb547" d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg></div><div><h3>Escolha o destino</h3><p>Digite a cidade. Todas as 5.570 cidades do Brasil já vêm no app.</p></div></div>
+      <div class="stop"><div class="dot"><svg viewBox="0 0 24 24"><path fill="#ffb547" d="M14 3a8 8 0 1 0 7 11.9A7 7 0 0 1 14 3Z"/></svg></div><div><h3>Bloqueie e durma</h3><p>O app acompanha a viagem sozinho, mesmo com a tela apagada.</p></div></div>
+      <div class="stop"><div class="dot"><svg viewBox="0 0 24 24"><path fill="#ffb547" d="M12 22a2.5 2.5 0 0 0 2.5-2.5h-5A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.8V3h-3v1.2A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z"/></svg></div><div><h3>Cidades no caminho</h3><p>Uma notificação avisa por onde o ônibus está passando. Se quiser, o celular fala o nome em voz alta.</p></div></div>
+      <div class="stop"><div class="dot"><svg viewBox="0 0 24 24"><path fill="#1a0f2a" d="M12 4a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm1 9.4 3 1.8-.8 1.3L11 14V8h2ZM5.3 2 1.5 5.2l1.3 1.5 3.8-3.2Zm13.4 0-1.3 1.5 3.8 3.2 1.3-1.5Z"/></svg></div><div><h3>Acorde na hora certa</h3><p>10 minutos antes, ou na distância que você escolher, toca o som que você quiser.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="band feat" id="recursos">
+  <div class="wrap">
+    <h2>Feito pra viagem de ônibus de verdade</h2>
+    <div class="grid">
+      <div class="card big">
+        <div>
+          <svg viewBox="0 0 44 44"><rect width="44" height="44" rx="12" fill="#2c3170"/><path fill="#ffb547" d="M22 9a10 10 0 0 0-10 10c0 7.4 10 16 10 16s10-8.6 10-16A10 10 0 0 0 22 9Zm0 13.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></svg>
+          <h3>Sabe por onde você está passando</h3>
+          <p>Acordou no susto? Olhe a notificação: ela mostra a cidade atual e quanto falta. Com internet, usa o mapa do celular. Sem sinal na estrada, usa o banco de cidades que já vem no app.</p>
+        </div>
+        <div aria-label="Exemplo de notificações">
+          <div class="notif"><i></i><div><b>Passando por Toledo - PR</b><small>Faltam 48 km até Cascavel - PR</small></div></div>
+          <div class="notif"><i></i><div><b>Indo para Cascavel - PR</b><small>48 km · ~41 min · agora em Toledo - PR</small></div></div>
+          <div class="notif"><i></i><div><b>Acorda! Você está chegando</b><small>Faltam cerca de 10 min para Cascavel - PR</small></div></div>
+        </div>
+      </div>
+      <div class="card">
+        <svg viewBox="0 0 44 44"><rect width="44" height="44" rx="12" fill="#2c3170"/><circle cx="22" cy="23" r="11" fill="none" stroke="#ffb547" stroke-width="3"/><path d="M22 17v7l4 3" stroke="#ffb547" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+        <h3>Alarme pelo tempo que falta</h3>
+        <p>Calcula a chegada pela velocidade média real do ônibus, contando paradas e trânsito. Escolha 5, 10, 15, 20 ou 30 minutos antes.</p>
+      </div>
+      <div class="card">
+        <svg viewBox="0 0 44 44"><rect width="44" height="44" rx="12" fill="#2c3170"/><path d="M12 30 C18 30 18 14 24 14 S30 30 34 30" stroke="#ffb547" stroke-width="3" fill="none"/><circle cx="34" cy="30" r="3" fill="#ffb547"/></svg>
+        <h3>Ou pela distância</h3>
+        <p>Prefere quilômetros? Ajuste de 1 a 40 km. E a 1 km do destino ele toca de qualquer jeito, como segurança.</p>
+      </div>
+      <div class="card">
+        <svg viewBox="0 0 44 44"><rect width="44" height="44" rx="12" fill="#2c3170"/><path d="M18 30V14l14-3v16" stroke="#ffb547" stroke-width="3" fill="none"/><circle cx="15" cy="30" r="4" fill="#ffb547"/><circle cx="29" cy="27" r="4" fill="#ffb547"/></svg>
+        <h3>O som que você quiser</h3>
+        <p>Toques do celular ou qualquer música sua. Toca no volume de alarme, mesmo no silencioso, e vibra junto.</p>
+      </div>
+      <div class="card">
+        <svg viewBox="0 0 44 44"><rect width="44" height="44" rx="12" fill="#2c3170"/><path d="M11 28a16 16 0 0 1 22 0M15 32a10 10 0 0 1 14 0" stroke="#ffb547" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M10 12l24 22" stroke="#ff7a59" stroke-width="3" stroke-linecap="round"/></svg>
+        <h3>Sem sinal? Ele estima</h3>
+        <p>Na serra ou no interior o GPS some. O app calcula onde você deve estar e toca se a chegada estiver perto.</p>
+      </div>
+      <div class="card">
+        <svg viewBox="0 0 44 44"><rect width="44" height="44" rx="12" fill="#2c3170"/><rect x="13" y="15" width="16" height="14" rx="3" fill="none" stroke="#ffb547" stroke-width="3"/><rect x="29" y="19" width="3" height="6" fill="#ffb547"/><rect x="16" y="18" width="7" height="8" fill="#ffb547"/></svg>
+        <h3>Poupa bateria</h3>
+        <p>Longe do destino, lê o GPS com menos frequência. Fica mais atento só quando a cidade está chegando.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="instalar">
+  <div class="wrap install">
+    <div>
+      <h2>Como instalar</h2>
+      <ol class="steps">
+        <li><div><h3>Baixe o arquivo</h3><p>Toque em “Baixar para Android”. O arquivo AcordaAi.apk vai para a pasta Downloads.</p></div></li>
+        <li><div><h3>Abra o arquivo</h3><p>Toque na notificação do download. Se o celular perguntar, permita “instalar apps desta fonte” para o navegador.</p></div></li>
+        <li><div><h3>Confirme a instalação</h3><p>Pode aparecer um aviso do Play Protect por o app não estar na Play Store. Toque em “Mais detalhes” e depois em “Instalar mesmo assim”.</p></div></li>
+        <li><div><h3>Libere as permissões</h3><p>Na primeira vez, o app mostra uma lista: localização, notificações, alarme em tela cheia e bateria. Toque em cada uma.</p></div></li>
+      </ol>
+    </div>
+    <aside class="box">
+      <h3>Antes da primeira viagem</h3>
+      <p style="color:var(--soft)">Faça um teste rápido em casa:</p>
+      <ul>
+        <li>Toque em “Testar” e confira se o som está alto o bastante.</li>
+        <li>Deixe o celular carregado ou leve o carregador: o GPS ligado por horas gasta bateria.</li>
+        <li>Em Xiaomi, Samsung e Motorola, confirme que o app não está em “economia de bateria”.</li>
+      </ul>
+      <a class="btn" href="LINK_DO_APK" style="width:100%">Baixar o Acorda Aí</a>
+    </aside>
+  </div>
+</section>
+
+<section class="band" id="duvidas" style="padding-top:0">
+  <div class="wrap faq">
+    <h2 style="margin-bottom:24px">Dúvidas</h2>
+    <details><summary>Precisa de internet?</summary><p>Não. O GPS funciona sem internet e todas as cidades do Brasil já vêm dentro do app. A internet só deixa o nome da cidade atual mais preciso perto das divisas.</p></details>
+    <details><summary>Por que não está na Play Store?</summary><p>Por enquanto o app é distribuído direto por este site. Por isso o Android mostra um aviso na instalação. É normal para apps instalados por fora da loja.</p></details>
+    <details><summary>Funciona no iPhone?</summary><p>Ainda não. Por enquanto só existe a versão para Android.</p></details>
+    <details><summary>E se eu entrar no ônibus já perto do destino?</summary><p>O alarme toca assim que o app perceber que a chegada está dentro do tempo ou da distância escolhidos. A 1 km do destino ele sempre toca.</p></details>
+    <details><summary>O app guarda minha localização?</summary><p>Não. A localização é usada só no celular, durante a viagem. Nada é enviado para servidores do app.</p></details>
+    <details><summary>Gasta muita bateria?</summary><p>O GPS ligado sempre gasta um pouco. Longe do destino o app lê a posição a cada 30 segundos, e perto dele a cada 5. Em viagens longas, vale levar o carregador.</p></details>
+  </div>
+</section>
+
+<section class="band cta">
+  <div class="wrap">
+    <h2>Pode fechar os olhos.</h2>
+    <p>Na próxima viagem, escolha o destino e deixe o Acorda Aí cuidar do resto.</p>
+    <a class="btn" href="LINK_DO_APK">Baixar para Android</a>
+  </div>
+</section>
+
+<footer>
+  <span>Acorda Aí · feito por Lucas Braun</span>
+  <span>Grátis · Android 8+</span>
+</footer>
+
+<script>
+{
+  const NS = 'http://www.w3.org/2000/svg';
+  let s = 7;
+  const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+  const est = document.getElementById('estrelas');
+  for (let i = 0; i < 90; i++) {
+    const c = document.createElementNS(NS, 'circle');
+    c.setAttribute('cx', (r() * 1600).toFixed(0));
+    c.setAttribute('cy', (r() * 420).toFixed(0));
+    c.setAttribute('r', (0.6 + r() * 1.8).toFixed(1));
+    c.setAttribute('opacity', (0.3 + r() * 0.7).toFixed(2));
+    est.appendChild(c);
+  }
+  const arv = document.getElementById('arvores');
+  for (let x = -10; x < 1600; x += 22 + r() * 40) {
+    const u = document.createElementNS(NS, 'use');
+    const sc = 0.6 + r() * 0.9;
+    u.setAttribute('href', '#arv');
+    u.setAttribute('transform', `translate(${x.toFixed(0)} ${(640 + r() * 18).toFixed(0)}) scale(${sc.toFixed(2)})`);
+    arv.appendChild(u);
+  }
+  const jan = document.getElementById('janelas');
+  for (let i = 0; i < 7; i++) {
+    const w = document.createElementNS(NS, 'rect');
+    w.setAttribute('x', 22 + i * 52); w.setAttribute('y', 16);
+    w.setAttribute('width', 42); w.setAttribute('height', 54); w.setAttribute('rx', 8);
+    if (i === 2 || i === 5) w.setAttribute('opacity', '.55');
+    jan.appendChild(w);
+  }
+}
+</script>
+</body>
+</html>
