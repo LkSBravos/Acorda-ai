@@ -25,6 +25,9 @@ class Prefs(ctx: Context) {
     var vibrar: Boolean get() = b("vibrar", true); set(v) = sp.edit().putBoolean("vibrar", v).apply()
     var volumeAlto: Boolean get() = b("volumeAlto", true); set(v) = sp.edit().putBoolean("volumeAlto", v).apply()
 
+    var soFone: Boolean get() = b("soFone", false); set(v) = sp.edit().putBoolean("soFone", v).apply()
+    var semFoneTocaNoCelular: Boolean get() = b("semFoneCel", true); set(v) = sp.edit().putBoolean("semFoneCel", v).apply()
+
     var avisoCidade: Boolean get() = b("avisoCidade", true); set(v) = sp.edit().putBoolean("avisoCidade", v).apply()
     var falarCidade: Boolean get() = b("falarCidade", false); set(v) = sp.edit().putBoolean("falarCidade", v).apply()
     var alertaSinal: Boolean get() = b("alertaSinal", true); set(v) = sp.edit().putBoolean("alertaSinal", v).apply()

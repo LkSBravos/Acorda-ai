@@ -314,6 +314,10 @@ fun TelaConfig(prefs: Prefs, versao: Int, acoes: Acoes) {
     var falarCidade by remember { mutableStateOf(prefs.falarCidade) }
     var alertaSinal by remember { mutableStateOf(prefs.alertaSinal) }
     var testando by remember { mutableStateOf(false) }
+    var soFone by remember { mutableStateOf(prefs.soFone) }
+    var semFoneCel by remember { mutableStateOf(prefs.semFoneTocaNoCelular) }
+    var avisoTeste by remember { mutableStateOf<String?>(null) }
+    val foneAgora = remember(versao, soFone, testando) { AlarmPlayer.foneConectado(ctx) }
     val somNome = remember(versao) { prefs.somNome }
 
     // ---------- Destino ----------
@@ -415,15 +419,48 @@ fun TelaConfig(prefs: Prefs, versao: Int, acoes: Acoes) {
 
     // ---------- Som ----------
     Bloco("Som do alarme", Icons.Filled.PlayArrow) {
+        Text("Onde tocar", color = TextoSuave, fontSize = 13.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(false to "No celular", true to "Só no fone").forEach { (valor, rotulo) ->
+                FilterChip(
+                    selected = soFone == valor,
+                    onClick = { soFone = valor; prefs.soFone = valor; avisoTeste = null },
+                    label = { Text(rotulo, fontSize = 14.sp) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Sol, selectedLabelColor = Noite, labelColor = Color.White
+                    )
+                )
+            }
+        }
+        if (soFone) {
+            Text(
+                "O alarme sai só no fone (com fio ou Bluetooth) e pausa a música que estiver tocando. " +
+                    "Ninguém em volta escuta. " +
+                    if (foneAgora != null) "Fone conectado agora: ${foneAgora.productName}." else "Nenhum fone conectado agora.",
+                color = if (foneAgora != null) Verde else TextoSuave, fontSize = 12.5.sp, lineHeight = 16.sp
+            )
+            LinhaSwitch(
+                "Sem fone na hora, tocar no celular",
+                if (semFoneCel) "Se o fone desconectar ou acabar a bateria, toca no alto-falante"
+                else "Se não tiver fone conectado, o celular só vibra",
+                semFoneCel
+            ) { semFoneCel = it; prefs.semFoneTocaNoCelular = it }
+        }
+        HorizontalDivider(color = CartaoBorda)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("♪", color = Sol, fontSize = 22.sp)
             Spacer(Modifier.width(10.dp))
             Text(somNome, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
             TextButton(onClick = {
                 if (testando) { AlarmPlayer.parar(ctx); testando = false }
-                else { AlarmPlayer.testar(ctx, prefs.somUri); testando = true }
+                else {
+                    val ok = AlarmPlayer.testar(ctx, prefs.somUri, soFone)
+                    testando = ok
+                    avisoTeste = if (ok) null else "Conecte o fone pra testar."
+                }
             }) { Text(if (testando) "Parar" else "Testar", color = Sol) }
         }
+        avisoTeste?.let { Text(it, color = Sol, fontSize = 13.sp) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = acoes.escolherToque, modifier = Modifier.weight(1f), border = BorderStroke(1.dp, CartaoBorda)) {
                 Text("Sons do celular", color = Color.White, fontSize = 13.sp)

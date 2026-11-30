@@ -378,7 +378,10 @@ class TrackingService : Service(), LocationListener {
         if (alarmeDisparado) return
         alarmeDisparado = true
         tts?.stop()
-        AlarmPlayer.tocar(this, prefs.somUri, prefs.vibrar, prefs.volumeAlto)
+        AlarmPlayer.tocar(
+            this, prefs.somUri, prefs.vibrar, prefs.volumeAlto,
+            prefs.soFone, prefs.semFoneTocaNoCelular
+        )
         TripBus.state.value = TripBus.state.value.copy(alarmeTocando = true, motivo = motivo)
 
         val telaCheia = PendingIntent.getActivity(
