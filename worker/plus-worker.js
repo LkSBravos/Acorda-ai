@@ -5,6 +5,11 @@
 //   MP_ACCESS_TOKEN   → Access Token de produção do Mercado Pago (o mesmo do outro jogo serve)
 //   PLUS_PRIVATE_JWK  → chave privada do Plus (conteúdo do arquivo que o Claude mandou)
 
+// Plano B: se o painel não deixar criar os Secrets, cole os valores aqui entre as aspas.
+// (O código do Worker no Cloudflare é privado da sua conta, mas NÃO publique esta versão preenchida em lugar nenhum.)
+const TOKEN_MP_AQUI = '';
+const CHAVE_PLUS_AQUI = '';
+
 const PRECO = 19.90;
 const DESCRICAO = 'Acorda Aí Plus (vitalício)';
 
@@ -21,7 +26,7 @@ const b64u = (buf) =>
   btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 async function assinar(env, nome, id) {
-  const jwk = JSON.parse(env.PLUS_PRIVATE_JWK);
+  const jwk = JSON.parse(env.PLUS_PRIVATE_JWK || CHAVE_PLUS_AQUI);
   const chave = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
   const dados = new TextEncoder().encode(JSON.stringify({ n: nome, i: String(id), t: Date.now() }));
   const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, chave, dados);
@@ -31,7 +36,7 @@ async function assinar(env, nome, id) {
 async function mp(env, caminho, opcoes = {}) {
   const r = await fetch('https://api.mercadopago.com' + caminho, {
     ...opcoes,
-    headers: { Authorization: `Bearer ${env.MP_ACCESS_TOKEN}`, 'Content-Type': 'application/json', ...(opcoes.headers || {}) },
+    headers: { Authorization: `Bearer ${env.MP_ACCESS_TOKEN || TOKEN_MP_AQUI}`, 'Content-Type': 'application/json', ...(opcoes.headers || {}) },
   });
   return r.json();
 }
