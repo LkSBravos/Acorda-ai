@@ -441,10 +441,10 @@ fun AbaViagem(prefs: Prefs, versao: Int, acoes: Acoes, irPara: (Aba) -> Unit) {
     var busca by remember { mutableStateOf("") }
     val recentes = remember(versao, destino) { prefs.recentes() }
     val hora = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
+    val ceu = LocalCeu.current
     val saudacao = when (hora) { in 5..11 -> "Bom dia"; in 12..17 -> "Boa tarde"; else -> "Boa noite" }
 
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-        val ceu = LocalCeu.current
         Column(Modifier.weight(1f)) {
             Text(saudacao + if (ceu.chuva) " · chovendo por aí 🌧" else "", fontSize = 14.sp, color = Color.White.copy(alpha = 0.75f))
             Text("Acorda Aí", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
