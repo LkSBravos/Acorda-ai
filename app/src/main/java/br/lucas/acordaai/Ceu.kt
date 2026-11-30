@@ -40,7 +40,8 @@ data class Ceu(
     val estrelas: Float,   // 0 = dia, 1 = noite cheia
     val sol: Float?,       // posição do sol no arco (0 = nascendo, 1 = se pondo), null à noite
     val chuva: Boolean,
-    val fase: String
+    val fase: String,
+    val efeito: String? = null
 )
 
 val LocalCeu = compositionLocalOf { calcularCeu(22f, false) }
@@ -141,6 +142,9 @@ fun lembrarCeu(ctx: Context): Ceu {
         }
     }
     val prefs = remember(v) { Prefs(ctx) }
+    val plus by Plus.ativo.collectAsState()
+    val tema = if (plus) prefs.ceuTema else "auto"
+    TEMAS_CEU[tema]?.let { return it }
     val horaUsada = if (prefs.temaHorario) hora else 22f
     return calcularCeu(horaUsada, prefs.mostrarChuva && chove == true)
 }
@@ -184,6 +188,79 @@ fun Chuva(modifier: Modifier, densidade: Int = 90) {
                 Offset(x, y), Offset(x - comp * 0.15f, y + comp),
                 strokeWidth = 1.4f * density, cap = StrokeCap.Round
             )
+        }
+    }
+}
+
+/** Céus exclusivos do Plus. */
+val TEMAS_CEU = mapOf(
+    "aurora" to Ceu(Color(0xFF0E2A4A), Color(0xFF050B1C), 1f, null, false, "Aurora", "aurora"),
+    "meteoros" to Ceu(Color(0xFF1A1450), Color(0xFF05060F), 1f, null, false, "Meteoros", "meteoros"),
+    "praia" to Ceu(Color(0xFFFF8E6E), Color(0xFF24407A), 0f, 0.93f, false, "Praia", "praia"),
+    "cerrado" to Ceu(Color(0xFF15123A), Color(0xFF5A2C1E), 0.9f, null, false, "Cerrado", "cerrado")
+)
+val NOMES_TEMAS = listOf("auto" to "Automático", "aurora" to "Aurora", "meteoros" to "Meteoros", "praia" to "Praia ao pôr do sol", "cerrado" to "Noite no cerrado")
+
+@Composable
+fun EfeitoCeu(efeito: String?, modifier: Modifier) {
+    if (efeito == null) return
+    val t = rememberInfiniteTransition(label = "efeito")
+    val f by t.animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart), label = "f")
+    Canvas(modifier) {
+        val w = size.width; val h = size.height; val d = density
+        when (efeito) {
+            "aurora" -> {
+                listOf(Color(0xFF5EE6A8), Color(0xFF7C8CFF), Color(0xFF3FD0B0)).forEachIndexed { k, cor ->
+                    val path = androidx.compose.ui.graphics.Path()
+                    val y0 = h * (0.12f + k * 0.07f)
+                    path.moveTo(0f, y0)
+                    var x = 0f
+                    while (x <= w) {
+                        val y = y0 + sin((x / w * 6.28f) * (1.3f + k * 0.4f) + f * 6.28f + k) * 30 * d
+                        path.lineTo(x, y); x += 12 * d
+                    }
+                    path.lineTo(w, y0 + 160 * d); path.lineTo(0f, y0 + 160 * d); path.close()
+                    drawPath(path, androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(cor.copy(alpha = 0.32f), Color.Transparent), startY = y0 - 30 * d, endY = y0 + 160 * d))
+                }
+            }
+            "meteoros" -> {
+                repeat(3) { k ->
+                    val fase = (f * 3 + k * 0.37f) % 1f
+                    if (fase < 0.25f) {
+                        val p = fase / 0.25f
+                        val sx = w * (0.2f + 0.3f * k) ; val sy = h * (0.05f + 0.08f * k)
+                        val cx = sx + p * w * 0.35f; val cy = sy + p * h * 0.2f
+                        drawLine(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.9f * (1 - p))),
+                            start = Offset(cx - 70 * d, cy - 40 * d), end = Offset(cx, cy)),
+                            Offset(cx - 70 * d, cy - 40 * d), Offset(cx, cy), 2f * d, StrokeCap.Round)
+                    }
+                }
+            }
+            "praia" -> {
+                val mar = h * 0.62f
+                drawCircle(Color(0xFFFFD27A).copy(alpha = 0.9f), 46 * d, Offset(w * 0.5f, mar))
+                drawRect(Color(0xFF1E3A70), Offset(0f, mar), androidx.compose.ui.geometry.Size(w, h - mar))
+                for (i in 0 until 14) {
+                    val y = mar + 8 * d + i * 14 * d
+                    val lw = (60 - i * 3) * d
+                    val x = w * 0.5f + sin(f * 6.28f * 2 + i) * 18 * d
+                    drawLine(Color(0xFFFFC48A).copy(alpha = 0.5f - i * 0.03f), Offset(x - lw, y), Offset(x + lw, y), 2 * d)
+                }
+            }
+            "cerrado" -> {
+                val chao = h * 0.86f
+                drawRect(Color(0xFF120C1E), Offset(0f, chao), androidx.compose.ui.geometry.Size(w, h - chao))
+                listOf(0.12f to 1f, 0.42f to 0.7f, 0.78f to 1.2f).forEach { (px, e) ->
+                    val x = w * px
+                    val cor = Color(0xFF120C1E)
+                    drawLine(cor, Offset(x, chao), Offset(x + 8 * d * e, chao - 60 * d * e), 7 * d * e, StrokeCap.Round)
+                    drawLine(cor, Offset(x + 8 * d * e, chao - 60 * d * e), Offset(x - 14 * d * e, chao - 84 * d * e), 5 * d * e, StrokeCap.Round)
+                    drawLine(cor, Offset(x + 8 * d * e, chao - 60 * d * e), Offset(x + 26 * d * e, chao - 90 * d * e), 5 * d * e, StrokeCap.Round)
+                    drawCircle(cor, 20 * d * e, Offset(x - 14 * d * e, chao - 92 * d * e))
+                    drawCircle(cor, 24 * d * e, Offset(x + 26 * d * e, chao - 100 * d * e))
+                }
+            }
         }
     }
 }

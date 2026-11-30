@@ -31,6 +31,9 @@ class Prefs(ctx: Context) {
     var temaHorario: Boolean get() = b("temaHorario", true); set(v) { sp.edit().putBoolean("temaHorario", v).apply(); CeuBus.versao.value++ }
     var mostrarChuva: Boolean get() = b("mostrarChuva", true); set(v) { sp.edit().putBoolean("mostrarChuva", v).apply(); CeuBus.versao.value++ }
 
+    var despertarSuave: Boolean get() = b("despertarSuave", false); set(v) = sp.edit().putBoolean("despertarSuave", v).apply()
+    var ceuTema: String get() = s("ceuTema", "auto"); set(v) { sp.edit().putString("ceuTema", v).apply(); CeuBus.versao.value++ }
+
     var avisoCidade: Boolean get() = b("avisoCidade", true); set(v) = sp.edit().putBoolean("avisoCidade", v).apply()
     var falarCidade: Boolean get() = b("falarCidade", false); set(v) = sp.edit().putBoolean("falarCidade", v).apply()
     var alertaSinal: Boolean get() = b("alertaSinal", true); set(v) = sp.edit().putBoolean("alertaSinal", v).apply()

@@ -89,7 +89,7 @@ import kotlin.math.max
 fun AbaLeitura(abrirLivro: (String) -> Unit, adicionarLivro: () -> Unit) {
     val ctx = LocalContext.current
     val v by LeituraBus.versao.collectAsState()
-    val livros = remember(v) { Biblioteca.livros(ctx) }
+    val livros = remember(v) { Biblioteca.livros(ctx).filter { it.terminado == 0L } }
     val semana = remember(v) { Biblioteca.ultimos7Dias(ctx) }
     val meta = remember(v) { Biblioteca.meta(ctx) }
     val seq = remember(v) { Biblioteca.sequencia(ctx) }
@@ -142,6 +142,18 @@ fun AbaLeitura(abrirLivro: (String) -> Unit, adicionarLivro: () -> Unit) {
     }
     if (escolher) DialogoIniciarLeitura({ escolher = false }, abrirLivro)
 
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        listOf(Triple("📚", "Estante", "tela:estante"), Triple("📊", "Números", "tela:estatisticas"), Triple("🏆", "Conquistas", "tela:conquistas")).forEach { (e, n, t) ->
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(Cartao.copy(alpha = 0.9f))
+                    .clickable { NavBus.tela.value = t }.padding(vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(e, fontSize = 22.sp)
+                Text(n, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
     Chips(listOf("Meus livros" to (secao == 0), "Grupo de leitura" to (secao == 1))) { secao = it }
 
     if (secao == 0) {
@@ -266,10 +278,20 @@ fun CartaoLivro(l: Livro, abrir: () -> Unit) {
     if (confirmar) {
         AlertDialog(
             onDismissRequest = { confirmar = false },
-            title = { Text("Tirar da estante?") },
-            text = { Text("\"${l.titulo}\" sai da lista. O arquivo continua no seu celular.") },
-            confirmButton = { TextButton(onClick = { Biblioteca.remover(ctx, l.id); confirmar = false }) { Text("Remover", color = Vermelho) } },
-            dismissButton = { TextButton(onClick = { confirmar = false }) { Text("Cancelar") } },
+            title = { Text(l.titulo) },
+            text = { Text(if (l.terminado > 0) "Esse livro já está na sua estante de terminados." else "O que você quer fazer com esse livro?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    Biblioteca.marcarTerminado(ctx, l.id, l.terminado == 0L); confirmar = false
+                    if (l.terminado == 0L) { Sino.tocar(); ErroBus.msg.value = "Livro na estante! 🎉" }
+                }) { Text(if (l.terminado > 0) "Voltar a ler" else "Terminei! 🎉", color = Sol) }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { Biblioteca.remover(ctx, l.id); confirmar = false }) { Text("Remover", color = Vermelho) }
+                    TextButton(onClick = { confirmar = false }) { Text("Cancelar") }
+                }
+            },
             containerColor = Cartao, titleContentColor = Color.White, textContentColor = TextoSuave
         )
     }
@@ -434,7 +456,10 @@ fun TelaLeitor(livroId: String, fechar: () -> Unit) {
 
     fun finalizar() {
         val s = Foco.finalizar(ctx)
+        Ambiente.parar()
         if (s >= 10) Biblioteca.registrarSessao(ctx, livroId, s, estado.firstVisibleItemIndex)
+        val total = Biblioteca.livro(ctx, livroId)?.total ?: 0
+        if (total > 3 && estado.firstVisibleItemIndex >= total - 2) Biblioteca.marcarTerminado(ctx, livroId)
         fechando = s
     }
     fun sair() { if (lido >= 30_000) perguntar = true else { Foco.finalizar(ctx); fechar() } }
@@ -501,6 +526,7 @@ fun TelaLeitor(livroId: String, fechar: () -> Unit) {
                 if (livro.tipo == "pdf") "Página $atual de ${livro.total}" else "${(atual * 100 / max(1, livro.total))}%",
                 color = TextoSuave, fontSize = 13.sp, modifier = Modifier.weight(1f)
             )
+            BotaoAmbiente()
             if (livro.tipo != "pdf") {
                 Text("A-", color = Color.White, fontSize = 15.sp, modifier = Modifier.clickable { fonte = (fonte - 2).coerceAtLeast(12) }.padding(8.dp))
                 Text("A+", color = Color.White, fontSize = 15.sp, modifier = Modifier.clickable { fonte = (fonte + 2).coerceAtMost(32) }.padding(8.dp))

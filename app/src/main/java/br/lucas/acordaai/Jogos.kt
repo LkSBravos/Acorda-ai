@@ -179,11 +179,16 @@ private inline fun androidx.compose.ui.graphics.drawscope.DrawScope.rotarDesenho
 @Composable
 fun TelaJogo(j: Jogo, fechar: () -> Unit) {
     BackHandler { fechar() }
+    var visual by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icones.Voltar, "Voltar", tint = Color.White, modifier = Modifier.clip(CircleShape).clickable { fechar() }.padding(8.dp))
-            Text(j.nome, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 4.dp))
+            Text(j.nome, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 4.dp).weight(1f))
+            if (j in listOf(Jogo.CAPIVARA, Jogo.CORUJA, Jogo.PACIENCIA, Jogo.BLACKJACK)) {
+                BotaoJogo("✦ Visual") { visual = true }
+            }
         }
+        if (visual) DialogoVisual(j) { visual = false }
         Spacer(Modifier.height(8.dp))
         when (j) {
             Jogo.PACIENCIA -> Paciencia()
@@ -239,7 +244,8 @@ private val SIMBOLOS = listOf("🌙", "⭐", "🎈", "🍉", "🐢", "🚀", "�
 @Composable
 fun ColumnScope.Memoria() {
     val ctx = LocalContext.current
-    var fase by remember { mutableIntStateOf(jsp(ctx).getInt("memoria_fase", 1).coerceIn(1, NIVEIS_MEMORIA.size)) }
+    val plus = plusAtivo()
+    var fase by remember { mutableIntStateOf(jsp(ctx).getInt("memoria_fase", 1).coerceIn(1, if (Plus.ativo.value) NIVEIS_MEMORIA.size else Plus.FASES_MEMORIA_GRATIS)) }
     var semente by remember { mutableIntStateOf(0) }
     val (linhas, colunas) = NIVEIS_MEMORIA[fase - 1]
     val cartas = remember(fase, semente) {
@@ -304,11 +310,12 @@ fun ColumnScope.Memoria() {
     }
     if (venceu) {
         val ultima = fase == NIVEIS_MEMORIA.size
+        val travada = !plus && fase >= Plus.FASES_MEMORIA_GRATIS && !ultima
         DialogoVitoria(
             if (ultima) "Você zerou a Memória! 🏆" else "Fase $fase concluída! 🎉",
-            "Você achou todos os pares em $jogadas jogadas.",
-            if (ultima) "Jogar de novo" else "Próxima fase"
-        ) { if (!ultima) fase++ else semente++ ; venceu = false }
+            "Você achou todos os pares em $jogadas jogadas." + if (travada) "\nAs fases ${fase + 1} a ${NIVEIS_MEMORIA.size} são do Plus ✦" else "",
+            if (ultima) "Jogar de novo" else if (travada) "Ver o Plus" else "Próxima fase"
+        ) { if (travada) { semente++; Plus.pedir() } else if (!ultima) fase++ else semente++ ; venceu = false }
     }
 }
 
@@ -448,7 +455,8 @@ private fun alternar(g: BooleanArray, i: Int) {
 @Composable
 fun ColumnScope.Luzes() {
     val ctx = LocalContext.current
-    var fase by remember { mutableIntStateOf(jsp(ctx).getInt("luzes_fase", 1).coerceIn(1, 30)) }
+    val plus = plusAtivo()
+    var fase by remember { mutableIntStateOf(jsp(ctx).getInt("luzes_fase", 1).coerceIn(1, if (Plus.ativo.value) 30 else Plus.FASES_LUZES_GRATIS)) }
     var semente by remember { mutableIntStateOf(0) }
     var grade by remember(fase, semente) { mutableStateOf(faseLuzes(fase)) }
     var toques by remember(fase, semente) { mutableIntStateOf(0) }
@@ -485,11 +493,12 @@ fun ColumnScope.Luzes() {
         LaunchedEffect(fase, semente) {
             if (fase < 30) jsp(ctx).edit().putInt("luzes_fase", maxOf(fase + 1, jsp(ctx).getInt("luzes_fase", 1))).apply()
         }
+        val travada = !plus && fase >= Plus.FASES_LUZES_GRATIS && fase < 30
         DialogoVitoria(
             if (fase == 30) "Todas as fases concluídas! 🏆" else "Fase $fase concluída! 💡",
-            "Você apagou tudo com $toques toques.",
-            if (fase == 30) "Jogar de novo" else "Próxima fase"
-        ) { if (fase < 30) fase++ else semente++ }
+            "Você apagou tudo com $toques toques." + if (travada) "\nAs fases ${fase + 1} a 30 são do Plus ✦" else "",
+            if (fase == 30) "Jogar de novo" else if (travada) "Ver o Plus" else "Próxima fase"
+        ) { if (travada) { semente++; Plus.pedir() } else if (fase < 30) fase++ else semente++ }
     }
 }
 
@@ -506,6 +515,7 @@ private class Mesa {
     val descarte = mutableStateListOf<Carta>()
     val fundacoes = List(4) { mutableStateListOf<Carta>() }
     val colunas = List(7) { mutableStateListOf<Carta>() }
+    var tres = false
 
     fun distribuir() {
         val baralho = (0..3).flatMap { n -> (1..13).map { Carta(it, n) } }.shuffled().toMutableList()
@@ -519,7 +529,7 @@ private class Mesa {
 
     fun comprar() {
         if (monte.isEmpty()) { monte.addAll(descarte.reversed().map { it.copy(aberta = false) }); descarte.clear() }
-        else descarte.add(monte.removeAt(monte.lastIndex).copy(aberta = true))
+        else repeat(if (tres) 3 else 1) { if (monte.isNotEmpty()) descarte.add(monte.removeAt(monte.lastIndex).copy(aberta = true)) }
     }
 
     fun podeFundacao(c: Carta, f: Int): Boolean {
@@ -603,6 +613,13 @@ fun ColumnScope.Paciencia() {
         }
     }
 
+    val plus = plusAtivo()
+    var modoTres by remember { mutableStateOf(false) }
+    Chips(listOf("Tirar 1" to !modoTres, "Tirar 3 ✦" to modoTres)) { i ->
+        if (i == 1 && !plus) Plus.pedir()
+        else { modoTres = i == 1; mesa.tres = modoTres; mesa.distribuir(); selecao = null; movimentos = 0 }
+    }
+    Spacer(Modifier.height(6.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Placa("Movimentos", "$movimentos")
         Spacer(Modifier.weight(1f))
@@ -692,7 +709,10 @@ fun FaceCarta(c: Carta, w: Dp, h: Dp, selecionada: Boolean, toque: () -> Unit) {
 fun VersoCarta(w: Dp, h: Dp) {
     Box(
         Modifier.width(w).height(h).clip(RoundedCornerShape(6.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF3B47A8), Color(0xFF1B2A6B))))
+            .background(
+                if (Skins.usar(Skins.carta) == 1) Brush.linearGradient(listOf(Color(0xFFFFE08A), Color(0xFFC8902E), Color(0xFFFFD27A)))
+                else Brush.linearGradient(listOf(Color(0xFF3B47A8), Color(0xFF1B2A6B)))
+            )
             .border(1.dp, Color(0xFF7C8CFF).copy(alpha = 0.5f), RoundedCornerShape(6.dp)),
         contentAlignment = Alignment.Center
     ) { Text("☾", color = Sol.copy(alpha = 0.7f), fontSize = (w.value * 0.4f).sp) }

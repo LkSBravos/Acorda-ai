@@ -109,6 +109,7 @@ class TrackingService : Service(), LocationListener {
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs(this)
+        Plus.carregar(this)
         nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         lm = getSystemService(LOCATION_SERVICE) as LocationManager
         criarCanais()
@@ -167,6 +168,7 @@ class TrackingService : Service(), LocationListener {
             }
         }
         rodando = true
+        Passaporte.novaViagem(this)
         pedirLocalizacao(5_000L)
         handler.removeCallbacks(relogio)
         handler.postDelayed(relogio, 20_000L)
@@ -203,6 +205,9 @@ class TrackingService : Service(), LocationListener {
         ultimoFix = loc
         ultimoFixEm = agora
 
+        if ((!loc.hasAccuracy() || loc.accuracy < 60f) && anterior != null && (!anterior.hasAccuracy() || anterior.accuracy < 60f)) {
+            Passaporte.somarKm(this, Geo.km(anterior.latitude, anterior.longitude, loc.latitude, loc.longitude))
+        }
         if (!loc.hasAccuracy() || loc.accuracy < 150f) {
             historico.addLast(Triple(agora, loc.latitude, loc.longitude))
             while (historico.size > 2 && agora - historico.first().first > 15 * 60_000L) historico.removeFirst()
@@ -347,6 +352,7 @@ class TrackingService : Service(), LocationListener {
             cidadeCandidata = null
             TripBus.state.value = TripBus.state.value.copy(cidadeAtual = nome)
             atualizarNotifViagem()
+            trabalho.execute { try { Passaporte.carimbar(this, nome) } catch (_: Exception) {} }
             anunciarCidade(nome, primeira)
         }
     }
@@ -380,7 +386,7 @@ class TrackingService : Service(), LocationListener {
         tts?.stop()
         AlarmPlayer.tocar(
             this, prefs.somUri, prefs.vibrar, prefs.volumeAlto,
-            prefs.soFone, prefs.semFoneTocaNoCelular
+            prefs.soFone, prefs.semFoneTocaNoCelular, prefs.despertarSuave && Plus.ativo.value
         )
         TripBus.state.value = TripBus.state.value.copy(alarmeTocando = true, motivo = motivo)
 

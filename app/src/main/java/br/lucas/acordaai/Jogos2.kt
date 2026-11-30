@@ -141,7 +141,7 @@ private class Corrida {
     }
 }
 
-private fun DrawScope.capivara(x: Float, base: Float, d: Float, passo: Float, parada: Boolean) {
+private fun DrawScope.capivara(x: Float, base: Float, d: Float, passo: Float, parada: Boolean, chapeu: Boolean = false) {
     val marrom = Color(0xFFB07A45); val escuro = Color(0xFF7A5230)
     val fase = if (parada) 0f else sin(passo / (14f * d))
     // pernas
@@ -154,6 +154,12 @@ private fun DrawScope.capivara(x: Float, base: Float, d: Float, passo: Float, pa
     drawRoundRect(escuro, Offset(x + 48 * d, base - 38 * d), Size(9 * d, 12 * d), CornerRadius(5 * d))
     drawCircle(escuro, 3.5f * d, Offset(x + 36 * d, base - 42 * d))
     drawCircle(Color(0xFF1B1840), 2.2f * d, Offset(x + 45 * d, base - 35 * d))
+    if (chapeu) {
+        val palha = Color(0xFFE8C872)
+        drawOval(palha, Offset(x + 26 * d, base - 46 * d), Size(32 * d, 7 * d))
+        drawRoundRect(palha, Offset(x + 33 * d, base - 56 * d), Size(18 * d, 12 * d), CornerRadius(5 * d))
+        drawRect(Color(0xFFE0603A), Offset(x + 33 * d, base - 48 * d), Size(18 * d, 3 * d))
+    }
 }
 
 private fun DrawScope.obstaculo(o: FloatArray, chao: Float, d: Float, asa: Float) {
@@ -227,7 +233,7 @@ fun ColumnScope.CapivaraCorre() {
             while (gx < size.width) { drawCircle(Color.White.copy(alpha = 0.2f), 1.5f * d, Offset(gx, chao + 12 * d)); gx += 40 * d }
             val asa = sin(jogo.passo / (20 * d))
             jogo.obstaculos.forEach { obstaculo(it, chao, d, asa) }
-            capivara(size.width * 0.16f, chao - jogo.y, d, jogo.passo, jogo.y > 0f || jogo.estado != 1)
+            capivara(size.width * 0.16f, chao - jogo.y, d, jogo.passo, jogo.y > 0f || jogo.estado != 1, Skins.usar(Skins.capivara) == 1)
         }
         when (jogo.estado) {
             0 -> Aviso("Capivara Corre", "Toque na tela pra pular os obstáculos", Modifier.align(Alignment.TopCenter).padding(top = 24.dp))
@@ -314,10 +320,17 @@ fun ColumnScope.CorujaVoa() {
             // coruja
             val cx = size.width * 0.28f; val cy = jogo.y
             val asa = sin(jogo.asa) * 6 * d
-            drawOval(Color(0xFF9A7B5C), Offset(cx - 22 * d, cy - 6 * d + asa), Size(14 * d, 18 * d))
-            drawCircle(Color(0xFFB08D69), 16 * d, Offset(cx, cy))
+            val buraqueira = Skins.usar(Skins.coruja) == 1
+            val corpo = if (buraqueira) Color(0xFFC9A878) else Color(0xFFB08D69)
+            if (buraqueira) {
+                drawLine(Color(0xFFD9C9A0), Offset(cx - 4 * d, cy + 14 * d), Offset(cx - 5 * d, cy + 26 * d), 2.5f * d)
+                drawLine(Color(0xFFD9C9A0), Offset(cx + 6 * d, cy + 14 * d), Offset(cx + 7 * d, cy + 26 * d), 2.5f * d)
+            }
+            drawOval(if (buraqueira) Color(0xFFA88A5E) else Color(0xFF9A7B5C), Offset(cx - 22 * d, cy - 6 * d + asa), Size(14 * d, 18 * d))
+            drawCircle(corpo, 16 * d, Offset(cx, cy))
             drawCircle(Color(0xFFE9DCC6), 10 * d, Offset(cx + 4 * d, cy + 4 * d))
-            drawCircle(Color.White, 6 * d, Offset(cx - 1 * d, cy - 5 * d)); drawCircle(Color.White, 6 * d, Offset(cx + 10 * d, cy - 5 * d))
+            if (buraqueira) repeat(4) { k -> drawCircle(Color.White.copy(alpha = 0.7f), 1.6f * d, Offset(cx - 8 * d + k * 3 * d, cy - 13 * d + (k % 2) * 3 * d)) }
+            drawCircle(if (buraqueira) Sol else Color.White, 6 * d, Offset(cx - 1 * d, cy - 5 * d)); drawCircle(if (buraqueira) Sol else Color.White, 6 * d, Offset(cx + 10 * d, cy - 5 * d))
             drawCircle(Noite, 3 * d, Offset(cx, cy - 5 * d)); drawCircle(Noite, 3 * d, Offset(cx + 11 * d, cy - 5 * d))
             val bico = Path().apply { moveTo(cx + 3 * d, cy); lineTo(cx + 8 * d, cy); lineTo(cx + 5.5f * d, cy + 5 * d); close() }
             drawPath(bico, Sol)

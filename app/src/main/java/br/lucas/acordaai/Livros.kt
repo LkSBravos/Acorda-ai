@@ -32,25 +32,26 @@ data class Livro(
     val total: Int = 0,
     val segundos: Int = 0,
     val adicionadoEm: Long = System.currentTimeMillis(),
-    val lidoEm: Long = 0
+    val lidoEm: Long = 0,
+    val terminado: Long = 0
 ) {
     val progresso: Float get() = if (total > 1) (posicao.toFloat() / (total - 1)).coerceIn(0f, 1f) else 0f
 
     fun json() = JSONObject()
         .put("id", id).put("uri", uri).put("titulo", titulo).put("tipo", tipo)
         .put("posicao", posicao).put("total", total).put("segundos", segundos)
-        .put("adicionadoEm", adicionadoEm).put("lidoEm", lidoEm)
+        .put("adicionadoEm", adicionadoEm).put("lidoEm", lidoEm).put("terminado", terminado)
 
     companion object {
         fun de(o: JSONObject) = Livro(
             o.getString("id"), o.getString("uri"), o.getString("titulo"), o.getString("tipo"),
             o.optInt("posicao"), o.optInt("total"), o.optInt("segundos"),
-            o.optLong("adicionadoEm"), o.optLong("lidoEm")
+            o.optLong("adicionadoEm"), o.optLong("lidoEm"), o.optLong("terminado")
         )
     }
 }
 
-data class Sessao(val livroId: String, val titulo: String, val inicio: Long, val segundos: Int)
+data class Sessao(val livroId: String, val titulo: String, val inicio: Long, val segundos: Int, val paginas: Int = 0)
 
 object LeituraBus {
     val versao = MutableStateFlow(0)
@@ -95,6 +96,14 @@ object Biblioteca {
     fun capa(ctx: Context, id: String) = File(File(ctx.filesDir, "capas").apply { mkdirs() }, "$id.png")
 
     /** Adiciona um arquivo (roda em segundo plano). */
+    /** Sem Plus, a estante guarda até 3 livros em andamento. */
+    fun podeAdicionar(ctx: Context): Boolean =
+        Plus.ativo.value || livros(ctx).count { it.terminado == 0L } < Plus.LIMITE_ESTANTE
+
+    fun marcarTerminado(ctx: Context, id: String, sim: Boolean = true) {
+        livro(ctx, id)?.let { atualizar(ctx, it.copy(terminado = if (sim) System.currentTimeMillis() else 0L)) }
+    }
+
     fun adicionar(ctx: Context, uri: Uri) {
         val app = ctx.applicationContext
         Thread {
@@ -147,15 +156,16 @@ object Biblioteca {
         val arr = JSONArray(sp(ctx).getString("sessoes", "[]"))
         return (0 until arr.length()).map {
             val o = arr.getJSONObject(it)
-            Sessao(o.getString("l"), o.optString("t"), o.getLong("i"), o.getInt("s"))
+            Sessao(o.getString("l"), o.optString("t"), o.getLong("i"), o.getInt("s"), o.optInt("p"))
         }
     }
 
     fun registrarSessao(ctx: Context, livroId: String, segundos: Int, posicao: Int) {
         val l = livro(ctx, livroId) ?: return
-        val todas = (sessoes(ctx) + Sessao(livroId, l.titulo, System.currentTimeMillis() - segundos * 1000L, segundos)).takeLast(800)
+        val pags = if (l.tipo == "pdf" || l.tipo == "fisico") (posicao - l.posicao).coerceIn(0, 2000) else 0
+        val todas = (sessoes(ctx) + Sessao(livroId, l.titulo, System.currentTimeMillis() - segundos * 1000L, segundos, pags)).takeLast(1500)
         val arr = JSONArray()
-        todas.forEach { arr.put(JSONObject().put("l", it.livroId).put("t", it.titulo).put("i", it.inicio).put("s", it.segundos)) }
+        todas.forEach { arr.put(JSONObject().put("l", it.livroId).put("t", it.titulo).put("i", it.inicio).put("s", it.segundos).put("p", it.paginas)) }
         sp(ctx).edit().putString("sessoes", arr.toString()).apply()
         atualizar(ctx, l.copy(segundos = l.segundos + segundos, lidoEm = System.currentTimeMillis(), posicao = posicao))
     }

@@ -51,6 +51,7 @@ fun FundoNoite(content: @Composable BoxScope.() -> Unit) {
             .background(Brush.verticalGradient(0f to topo, 0.45f to base, 1f to androidx.compose.ui.graphics.lerp(base, Noite, 0.55f)))
     ) {
         FundoEstrelas(ceu.estrelas, Modifier.fillMaxSize())
+        EfeitoCeu(ceu.efeito, Modifier.fillMaxSize())
         if (ceu.chuva) Chuva(Modifier.fillMaxSize(), 70)
         content()
     }

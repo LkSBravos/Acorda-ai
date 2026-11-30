@@ -133,6 +133,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        Plus.carregar(this)
+        Skins.carregar(this)
         enableEdgeToEdge()
         val acoes = Acoes(
             pedirLocalENotif = {
@@ -162,7 +164,10 @@ class MainActivity : ComponentActivity() {
             iniciar = { TrackingService.iniciar(this) },
             encerrar = { TrackingService.encerrar(this) },
             adicionarLivro = {
-                try {
+                if (!Biblioteca.podeAdicionar(this)) {
+                    ErroBus.msg.value = "Sem o Plus, a estante guarda até ${Plus.LIMITE_ESTANTE} livros em andamento"
+                    Plus.pedir()
+                } else try {
                     escolherLivro.launch(arrayOf("application/pdf", "application/epub+zip", "text/plain", "application/octet-stream"))
                 } catch (_: Exception) {}
             }
@@ -270,7 +275,10 @@ enum class Aba(val titulo: String, val icone: ImageVector) {
     AJUSTES("Ajustes", Icons.Filled.Settings)
 }
 
-object NavBus { val aba = kotlinx.coroutines.flow.MutableStateFlow<Aba?>(null) }
+object NavBus {
+    val aba = kotlinx.coroutines.flow.MutableStateFlow<Aba?>(null)
+    val tela = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+}
 
 @Composable
 fun TelaPrincipal(prefs: Prefs, versao: Int, acoes: Acoes) {
@@ -280,6 +288,8 @@ fun TelaPrincipal(prefs: Prefs, versao: Int, acoes: Acoes) {
     LaunchedEffect(trip.ativa) { if (trip.ativa) { aba = Aba.VIAGEM; aberto = null } }
     val pedido by NavBus.aba.collectAsState()
     LaunchedEffect(pedido) { pedido?.let { aba = it; aberto = null; NavBus.aba.value = null } }
+    val pedidoTela by NavBus.tela.collectAsState()
+    LaunchedEffect(pedidoTela) { pedidoTela?.let { aberto = it; NavBus.tela.value = null } }
     val msg by ErroBus.msg.collectAsState()
     LaunchedEffect(msg) { if (msg != null) { kotlinx.coroutines.delay(3500); ErroBus.msg.value = null } }
 
@@ -295,6 +305,11 @@ fun TelaPrincipal(prefs: Prefs, versao: Int, acoes: Acoes) {
                         if (tipo == "fisico") TelaFoco(id) { aberto = null } else TelaLeitor(id) { aberto = null }
                     }
                     a.startsWith("jogo:") -> TelaJogo(Jogo.valueOf(a.removePrefix("jogo:"))) { aberto = null }
+                    a == "tela:plus" -> TelaPlus { aberto = null }
+                    a == "tela:passaporte" -> TelaPassaporte { aberto = null }
+                    a == "tela:estante" -> TelaEstante { aberto = null }
+                    a == "tela:estatisticas" -> TelaEstatisticas { aberto = null }
+                    a == "tela:conquistas" -> TelaConquistas { aberto = null }
                 }
             }
         } else {
@@ -550,6 +565,8 @@ fun AbaViagem(prefs: Prefs, versao: Int, acoes: Acoes, irPara: (Aba) -> Unit) {
         Text("Alterar", color = Sol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     }
 
+    CartaoPassaporte { NavBus.tela.value = "tela:passaporte" }
+
     val faltando = !perm.local || !perm.notif || !perm.telaCheia || !perm.bateria || !perm.gpsLigado
     if (faltando) {
         Row(
@@ -675,7 +692,10 @@ fun AbaAlarme(prefs: Prefs, versao: Int, acoes: Acoes) {
     var semFoneCel by remember { mutableStateOf(prefs.semFoneTocaNoCelular) }
     var testando by remember { mutableStateOf(false) }
     var avisoTeste by remember { mutableStateOf<String?>(null) }
-    val somNome = remember(versao) { prefs.somNome }
+    var somEscolhido by remember(versao) { mutableStateOf(prefs.somNome) }
+    val somNome = somEscolhido
+    val plusAtivo = plusAtivo()
+    var suave by remember { mutableStateOf(prefs.despertarSuave) }
     val foneAgora = remember(versao, soFone, testando) { AlarmPlayer.foneConectado(ctx) }
 
     TituloAba("Alarme", "Quando e como te acordar")
@@ -745,6 +765,22 @@ fun AbaAlarme(prefs: Prefs, versao: Int, acoes: Acoes) {
                 Text("Minhas músicas", color = Color.White, fontSize = 13.sp)
             }
         }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Toques exclusivos", color = TextoSuave, fontSize = 13.sp)
+            Spacer(Modifier.width(6.dp)); SeloPlus()
+        }
+        Chips(Toques.lista.map { (id, nome) -> nome to (prefs.somUri.endsWith("$id.wav")) }) { i ->
+            if (!plusAtivo) Plus.pedir() else {
+                val (id, nome) = Toques.lista[i]
+                prefs.somUri = android.net.Uri.fromFile(Toques.arquivo(ctx, id)).toString()
+                prefs.somNome = nome
+                somEscolhido = nome
+                AlarmPlayer.testar(ctx, prefs.somUri, soFone); testando = true
+            }
+        }
+        LinhaSwitch("Despertar suave ✦", "O som começa baixinho e vai subindo; a vibração vai ficando mais forte", suave && plusAtivo) {
+            if (!plusAtivo) Plus.pedir() else { suave = it; prefs.despertarSuave = it }
+        }
         LinhaSwitch("Vibrar junto", null, vibrar) { vibrar = it; prefs.vibrar = it }
         LinhaSwitch("Volume alto automático", "Sobe o volume na hora de tocar", volumeAlto) {
             volumeAlto = it; prefs.volumeAlto = it
@@ -767,6 +803,19 @@ fun AbaAjustes(prefs: Prefs, versao: Int, acoes: Acoes) {
 
     TituloAba("Ajustes", "Avisos, permissões e sobre o app")
 
+    val plus = plusAtivo()
+    if (plus) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                .background(Brush.horizontalGradient(listOf(Sol.copy(alpha = 0.25f), SolForte.copy(alpha = 0.15f))))
+                .clickable { NavBus.tela.value = "tela:plus" }.padding(16.dp)
+        ) {
+            Text("✦", color = Sol, fontSize = 22.sp); Spacer(Modifier.width(10.dp))
+            Text("Acorda Aí Plus ativo", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        }
+    } else ChamadaPlus("Conheça o Acorda Aí Plus: passaporte, estante decorada, sons pra ler e muito mais")
+
     Bloco("Durante a viagem", Icons.Filled.LocationOn) {
         LinhaSwitch("Avisar a cidade atual", "Notificação a cada cidade que você passa", avisoCidade) {
             avisoCidade = it; prefs.avisoCidade = it
@@ -788,6 +837,26 @@ fun AbaAjustes(prefs: Prefs, versao: Int, acoes: Acoes) {
         LinhaSwitch("Mostrar quando está chovendo", "Consulta o tempo da sua região (usa internet)", mostrarChuva) {
             mostrarChuva = it; prefs.mostrarChuva = it
             if (it) CeuBus.atualizarClima(ctx, forcar = true)
+        }
+    }
+
+    var temaCeu by remember { mutableStateOf(prefs.ceuTema) }
+    var icone by remember { mutableStateOf(IconeApp.atual(ctx)) }
+    Bloco("Céus e ícones", Icons.Filled.Settings) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Céu do app", color = TextoSuave, fontSize = 13.sp); Spacer(Modifier.width(6.dp)); SeloPlus()
+        }
+        Chips(NOMES_TEMAS.map { (id, nome) -> nome to ((if (plus) temaCeu else "auto") == id) }) { i ->
+            val id = NOMES_TEMAS[i].first
+            if (id != "auto" && !plus) Plus.pedir() else { temaCeu = id; prefs.ceuTema = id }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Ícone do app", color = TextoSuave, fontSize = 13.sp); Spacer(Modifier.width(6.dp)); SeloPlus()
+        }
+        Chips(IconeApp.opcoes.map { (id, nome) -> nome to (icone == id) }) { i ->
+            val id = IconeApp.opcoes[i].first
+            if (id != "IconePadrao" && !plus) Plus.pedir()
+            else { IconeApp.trocar(ctx, id); icone = id; ErroBus.msg.value = "Ícone trocado! Pode levar alguns segundos pra aparecer." }
         }
     }
 

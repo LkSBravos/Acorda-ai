@@ -198,6 +198,8 @@ fun TelaFoco(livroId: String, fechar: () -> Unit) {
             RelogioTexto(relogioLongo(lido), 56.sp, if (pausado) Color.White.copy(alpha = 0.45f) else Color.White
             )
             Text(if (pausado) "leitura pausada" else "lendo", color = TextoSuave, fontSize = 14.sp, letterSpacing = 1.sp)
+            Spacer(Modifier.height(4.dp))
+            BotaoAmbiente()
             Spacer(Modifier.height(22.dp))
             if (pausado || pausaTotal > 0) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -238,14 +240,16 @@ fun TelaFoco(livroId: String, fechar: () -> Unit) {
         if (perguntarPagina) {
             DialogoPagina(livro, lido,
                 cancelar = { perguntarPagina = false },
-                confirmar = { pagina, total ->
+                confirmar = { pagina, total, terminou ->
                     perguntarPagina = false
+                    Ambiente.parar()
                     val s = Foco.finalizar(ctx)
                     var l = Biblioteca.livro(ctx, livroId) ?: livro
                     if (total != null) l = l.copy(total = total)
                     Biblioteca.atualizar(ctx, l)
                     if (s >= 10) Biblioteca.registrarSessao(ctx, livroId, s, pagina?.minus(1) ?: l.posicao)
                     else if (pagina != null) Biblioteca.atualizar(ctx, l.copy(posicao = pagina - 1))
+                    if (terminou) Biblioteca.marcarTerminado(ctx, livroId)
                     fechando = s
                 })
         }
@@ -255,7 +259,8 @@ fun TelaFoco(livroId: String, fechar: () -> Unit) {
 }
 
 @Composable
-fun DialogoPagina(livro: Livro, lidoMs: Long, cancelar: () -> Unit, confirmar: (Int?, Int?) -> Unit) {
+fun DialogoPagina(livro: Livro, lidoMs: Long, cancelar: () -> Unit, confirmar: (Int?, Int?, Boolean) -> Unit) {
+    var terminou by remember { mutableStateOf(false) }
     var pagina by remember { mutableStateOf("") }
     var total by remember { mutableStateOf(if (livro.total > 0) "" else "") }
     val campo = OutlinedTextFieldDefaults.colors(
@@ -270,6 +275,7 @@ fun DialogoPagina(livro: Livro, lidoMs: Long, cancelar: () -> Unit, confirmar: (
                 Text("Você leu ${relogioLongo(lidoMs)}. Quer marcar a página onde parou?", color = TextoSuave)
                 OutlinedTextField(pagina, { pagina = it.filter(Char::isDigit).take(5) }, label = { Text("Página (opcional)") },
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), colors = campo)
+                LinhaSwitch("Terminei o livro! 🎉", "Ele vai pra sua estante", terminou) { terminou = it }
                 if (livro.total == 0) {
                     OutlinedTextField(total, { total = it.filter(Char::isDigit).take(5) }, label = { Text("Total de páginas (opcional)") },
                         singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), colors = campo)
@@ -277,7 +283,7 @@ fun DialogoPagina(livro: Livro, lidoMs: Long, cancelar: () -> Unit, confirmar: (
             }
         },
         confirmButton = {
-            TextButton(onClick = { confirmar(pagina.toIntOrNull()?.coerceAtLeast(1), total.toIntOrNull()?.takeIf { it > 0 }) }) {
+            TextButton(onClick = { confirmar(pagina.toIntOrNull()?.coerceAtLeast(1), total.toIntOrNull()?.takeIf { it > 0 }, terminou) }) {
                 Text("Salvar progresso", color = Sol, fontWeight = FontWeight.Bold)
             }
         },
@@ -487,11 +493,51 @@ fun DialogoIniciarLeitura(fechar: () -> Unit, abrir: (String) -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = {
-                val l = Biblioteca.adicionarFisico(ctx, titulo.ifBlank { "Livro físico" })
-                fechar(); abrir(l.id)
+                val nome = titulo.ifBlank { "Livro físico" }
+                val existe = Biblioteca.livros(ctx).any { it.tipo == "fisico" && it.titulo.equals(nome.trim(), true) }
+                if (!existe && !Biblioteca.podeAdicionar(ctx)) {
+                    fechar(); ErroBus.msg.value = "Sem o Plus, a estante guarda até ${Plus.LIMITE_ESTANTE} livros em andamento"; Plus.pedir()
+                } else {
+                    val l = Biblioteca.adicionarFisico(ctx, nome)
+                    fechar(); abrir(l.id)
+                }
             }) { Text("Começar", color = Sol, fontWeight = FontWeight.Bold) }
         },
         dismissButton = { TextButton(onClick = fechar) { Text("Cancelar", color = TextoSuave) } },
         containerColor = Cartao, titleContentColor = Color.White, textContentColor = TextoSuave
     )
+}
+
+// ======================= SONS PRA LER =======================
+
+@Composable
+fun BotaoAmbiente() {
+    var aberto by remember { mutableStateOf(false) }
+    var atual by remember { mutableStateOf(Ambiente.tocando) }
+    val plus = plusAtivo()
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Ambiente.parar() } }
+    Text(
+        if (atual != null) "♫ " + (Ambiente.opcoes.firstOrNull { it.first == atual }?.second?.drop(2) ?: "") else "♫",
+        color = if (atual != null) Sol else Color.White, fontSize = 15.sp,
+        modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { aberto = true }.padding(8.dp)
+    )
+    if (aberto) {
+        AlertDialog(
+            onDismissRequest = { aberto = false },
+            title = { Text("Som pra ler") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (!plus) ChamadaPlus("Os sons ambiente são do Plus")
+                    Chips(Ambiente.opcoes.map { (id, nome) -> nome to (atual == id) }) { i ->
+                        if (!plus) { aberto = false; Plus.pedir() }
+                        else { val id = Ambiente.opcoes[i].first; Ambiente.tocar(id); atual = id }
+                    }
+                    Text("Dica: fica ótimo com fone.", color = TextoSuave, fontSize = 12.sp)
+                }
+            },
+            confirmButton = { TextButton(onClick = { aberto = false }) { Text("Pronto", color = Sol) } },
+            dismissButton = { TextButton(onClick = { Ambiente.parar(); atual = null; aberto = false }) { Text("Silêncio", color = TextoSuave) } },
+            containerColor = Cartao, titleContentColor = Color.White, textContentColor = TextoSuave
+        )
+    }
 }

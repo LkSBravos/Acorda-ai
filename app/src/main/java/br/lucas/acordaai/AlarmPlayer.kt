@@ -108,7 +108,7 @@ object AlarmPlayer {
      */
     fun tocar(
         ctx: Context, somUri: String, vibrar: Boolean, volumeAlto: Boolean,
-        soFone: Boolean = false, semFoneTocaNoCelular: Boolean = true
+        soFone: Boolean = false, semFoneTocaNoCelular: Boolean = true, suave: Boolean = false
     ) {
         parar(ctx)
         val app = ctx.applicationContext
@@ -132,8 +132,43 @@ object AlarmPlayer {
             }
         }
 
+        if (suave) {
+            // despertar suave: começa baixinho e sobe em ~40 segundos
+            val p = player
+            if (p != null) {
+                var passo = 0
+                p.setVolume(0.06f, 0.06f)
+                val subir = object : Runnable {
+                    override fun run() {
+                        val mp = player ?: return
+                        passo++
+                        val v = (0.06f + passo / 40f).coerceAtMost(1f)
+                        try { mp.setVolume(v, v) } catch (_: Exception) {}
+                        if (v < 1f) handler.postDelayed(this, 1000)
+                    }
+                }
+                handler.postDelayed(subir, 1000)
+            }
+        }
         val deveVibrar = vibrar || (soFone && fone == null && !semFoneTocaNoCelular)
-        if (deveVibrar) {
+        if (deveVibrar && suave) {
+            val v = if (Build.VERSION.SDK_INT >= 31) {
+                (app.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                app.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+            }
+            vibrator = v
+            handler.postDelayed({
+                if (vibrator == null) return@postDelayed
+                if (v.hasAmplitudeControl()) {
+                    // vibração que vai ficando mais forte
+                    val tempos = LongArray(24) { if (it % 2 == 0) 400L else 600L }
+                    val forcas = IntArray(24) { if (it % 2 == 0) (40 + it * 9).coerceAtMost(255) else 0 }
+                    v.vibrate(VibrationEffect.createWaveform(tempos, forcas, 20))
+                } else v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 900, 500), 0))
+            }, 8000)
+        } else if (deveVibrar) {
             val v = if (Build.VERSION.SDK_INT >= 31) {
                 (app.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
             } else {
