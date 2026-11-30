@@ -160,8 +160,14 @@ class MainActivity : ComponentActivity() {
             },
             escolherMusica = { try { escolherMusica.launch(arrayOf("audio/*")) } catch (_: Exception) {} },
             iniciar = { TrackingService.iniciar(this) },
-            encerrar = { TrackingService.encerrar(this) }
+            encerrar = { TrackingService.encerrar(this) },
+            adicionarLivro = {
+                try {
+                    escolherLivro.launch(arrayOf("application/pdf", "application/epub+zip", "text/plain", "application/octet-stream"))
+                } catch (_: Exception) {}
+            }
         )
+        abrirLink(intent)
         setContent {
             AcordaTheme {
                 FundoNoite {
@@ -169,6 +175,30 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private val escolherLivro =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+                ErroBus.msg.value = "Adicionando livro…"
+                Biblioteca.adicionar(this, uri)
+            }
+        }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        abrirLink(intent)
+    }
+
+    /** Link de grupo de leitura vindo de um amigo (acordaai://grupo?d=...). */
+    private fun abrirLink(i: Intent?) {
+        val u = i?.data ?: return
+        if (u.scheme != "acordaai") return
+        val d = u.getQueryParameter("d") ?: return
+        ErroBus.msg.value = Grupos.importar(this, d)
+        NavBus.aba.value = Aba.LEITURA
+        i.data = null
     }
 
     override fun onResume() {
@@ -200,7 +230,8 @@ class Acoes(
     val escolherToque: () -> Unit,
     val escolherMusica: () -> Unit,
     val iniciar: () -> Unit,
-    val encerrar: () -> Unit
+    val encerrar: () -> Unit,
+    val adicionarLivro: () -> Unit
 )
 
 data class Permissoes(
@@ -229,52 +260,87 @@ fun lerPermissoes(ctx: Context): Permissoes {
 
 enum class Aba(val titulo: String, val icone: ImageVector) {
     VIAGEM("Viagem", Icons.Filled.LocationOn),
+    LEITURA("Leitura", Icones.Livro),
+    JOGOS("Jogos", Icones.Controle),
     ALARME("Alarme", Icons.Filled.Notifications),
     AJUSTES("Ajustes", Icons.Filled.Settings)
 }
+
+object NavBus { val aba = kotlinx.coroutines.flow.MutableStateFlow<Aba?>(null) }
 
 @Composable
 fun TelaPrincipal(prefs: Prefs, versao: Int, acoes: Acoes) {
     val trip by TripBus.state.collectAsState()
     var aba by rememberSaveable { mutableStateOf(Aba.VIAGEM) }
-    LaunchedEffect(trip.ativa) { if (trip.ativa) aba = Aba.VIAGEM }
+    var aberto by rememberSaveable { mutableStateOf<String?>(null) } // "livro:ID" ou "jogo:NOME"
+    LaunchedEffect(trip.ativa) { if (trip.ativa) { aba = Aba.VIAGEM; aberto = null } }
+    val pedido by NavBus.aba.collectAsState()
+    LaunchedEffect(pedido) { pedido?.let { aba = it; aberto = null; NavBus.aba.value = null } }
+    val msg by ErroBus.msg.collectAsState()
+    LaunchedEffect(msg) { if (msg != null) { kotlinx.coroutines.delay(3500); ErroBus.msg.value = null } }
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        bottomBar = {
-            NavigationBar(containerColor = Color(0xFF10163A), tonalElevation = 0.dp) {
-                Aba.entries.forEach { a ->
-                    NavigationBarItem(
-                        selected = aba == a,
-                        onClick = { aba = a },
-                        icon = { Icon(a.icone, null) },
-                        label = { Text(a.titulo, fontWeight = if (aba == a) FontWeight.Bold else FontWeight.Normal) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Noite, indicatorColor = Sol,
-                            selectedTextColor = Color.White, unselectedIconColor = TextoSuave, unselectedTextColor = TextoSuave
-                        )
-                    )
+    Box(Modifier.fillMaxSize()) {
+        val a = aberto
+        if (a != null) {
+            Box(Modifier.fillMaxSize().systemBarsPadding()) {
+                when {
+                    a.startsWith("livro:") -> TelaLeitor(a.removePrefix("livro:")) { aberto = null }
+                    a.startsWith("jogo:") -> TelaJogo(Jogo.valueOf(a.removePrefix("jogo:"))) { aberto = null }
+                }
+            }
+        } else {
+            Scaffold(
+                containerColor = Color.Transparent,
+                bottomBar = {
+                    NavigationBar(containerColor = Color(0xFF10163A), tonalElevation = 0.dp) {
+                        Aba.entries.forEach { t ->
+                            NavigationBarItem(
+                                selected = aba == t,
+                                onClick = { aba = t },
+                                icon = { Icon(t.icone, null) },
+                                label = { Text(t.titulo, fontSize = 11.sp, maxLines = 1, fontWeight = if (aba == t) FontWeight.Bold else FontWeight.Normal) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = Noite, indicatorColor = Sol,
+                                    selectedTextColor = Color.White, unselectedIconColor = TextoSuave, unselectedTextColor = TextoSuave
+                                )
+                            )
+                        }
+                    }
+                }
+            ) { pad ->
+                key(aba) {
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(pad)
+                            .imePadding()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        when (aba) {
+                            Aba.VIAGEM -> if (trip.ativa) TelaViagem(trip, acoes) else AbaViagem(prefs, versao, acoes) { aba = it }
+                            Aba.LEITURA -> AbaLeitura({ aberto = "livro:$it" }, acoes.adicionarLivro)
+                            Aba.JOGOS -> AbaJogos { aberto = "jogo:${it.name}" }
+                            Aba.ALARME -> AbaAlarme(prefs, versao, acoes)
+                            Aba.AJUSTES -> AbaAjustes(prefs, versao, acoes)
+                        }
+                        Spacer(Modifier.height(12.dp))
+                    }
                 }
             }
         }
-    ) { pad ->
-        key(aba) {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .padding(pad)
-                    .imePadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                when (aba) {
-                    Aba.VIAGEM -> if (trip.ativa) TelaViagem(trip, acoes) else AbaViagem(prefs, versao, acoes) { aba = it }
-                    Aba.ALARME -> AbaAlarme(prefs, versao, acoes)
-                    Aba.AJUSTES -> AbaAjustes(prefs, versao, acoes)
-                }
-                Spacer(Modifier.height(12.dp))
-            }
+        val m = msg
+        if (m != null) {
+            Text(
+                m, color = Noite, fontWeight = FontWeight.Bold, fontSize = 14.sp, textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 96.dp, start = 24.dp, end = 24.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Sol)
+                    .padding(horizontal = 18.dp, vertical = 12.dp)
+            )
         }
     }
 }
