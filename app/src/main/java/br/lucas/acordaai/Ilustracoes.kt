@@ -45,22 +45,49 @@ private fun DrawScope.estrelas(qtd: Int, alturaMax: Float, semente: Int = 7) {
     }
 }
 
-/** Cabeçalho da aba Viagem: noite, morros e uma estrada pontilhada até o destino. */
+/** Cabeçalho da aba Viagem: céu do horário atual, morros e uma estrada pontilhada até o destino. */
 @Composable
 fun IlustracaoNoite(modifier: Modifier) {
+    val ceu = LocalCeu.current
     val t = rememberInfiniteTransition(label = "noite")
     val avanco by t.animateFloat(0f, 1f, infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart), label = "a")
     Canvas(modifier) {
         val w = size.width
         val h = size.height
         drawRoundRect(
-            Brush.verticalGradient(listOf(Color(0xFF26306E), Color(0xFF151B45))),
+            Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(ceu.topo, Color.White, 0.08f), ceu.base)),
             cornerRadius = CornerRadius(px(28f), px(28f))
         )
-        estrelas(26, h * 0.55f)
-        // lua
-        drawCircle(Color(0xFFFFF1CC), h * 0.13f, Offset(w * 0.82f, h * 0.24f))
-        drawCircle(Color(0xFF232D69), h * 0.12f, Offset(w * 0.85f, h * 0.20f))
+        if (ceu.estrelas > 0.05f) {
+            var s = 7L
+            fun r(): Float { s = s * 16807 % 2147483647; return (s / 2147483647.0).toFloat() }
+            repeat(26) {
+                drawCircle(Color.White.copy(alpha = (0.25f + r() * 0.6f) * ceu.estrelas), 1f + r() * 2.2f, Offset(r() * w, r() * h * 0.55f))
+            }
+        }
+        val sol = ceu.sol
+        if (sol != null && !ceu.chuva) {
+            // sol fazendo um arco no céu; fica alaranjado nas pontas do dia
+            val x = w * (0.12f + 0.76f * sol)
+            val y = h * (0.62f - 0.42f * kotlin.math.sin(Math.PI * sol).toFloat())
+            val quente = (kotlin.math.abs(sol - 0.5f) * 2f).coerceIn(0f, 1f)
+            val cor = androidx.compose.ui.graphics.lerp(Color(0xFFFFF3C4), Color(0xFFFF9A52), quente)
+            drawCircle(cor.copy(alpha = 0.18f), h * 0.2f, Offset(x, y))
+            drawCircle(cor, h * 0.11f, Offset(x, y))
+        } else if (sol == null) {
+            drawCircle(Color(0xFFFFF1CC), h * 0.13f, Offset(w * 0.82f, h * 0.24f))
+            drawCircle(ceu.topo, h * 0.12f, Offset(w * 0.85f, h * 0.20f))
+        }
+        if (ceu.chuva) {
+            // nuvens
+            val nuvem = Color(0xFF8E9BB8).copy(alpha = 0.9f)
+            listOf(0.25f to 0.22f, 0.7f to 0.16f).forEach { (cx, cy) ->
+                val c = Offset(w * cx, h * cy)
+                drawCircle(nuvem, h * 0.1f, Offset(c.x - h * 0.12f, c.y + h * 0.03f))
+                drawCircle(nuvem, h * 0.14f, c)
+                drawCircle(nuvem, h * 0.1f, Offset(c.x + h * 0.13f, c.y + h * 0.04f))
+            }
+        }
         // morros
         val m1 = Path().apply {
             moveTo(0f, h * 0.70f)
@@ -68,13 +95,13 @@ fun IlustracaoNoite(modifier: Modifier) {
             cubicTo(w * 0.80f, h * 0.50f, w * 0.92f, h * 0.58f, w, h * 0.54f)
             lineTo(w, h); lineTo(0f, h); close()
         }
-        drawPath(m1, Color(0xFF2D3478))
+        drawPath(m1, androidx.compose.ui.graphics.lerp(ceu.base, Color(0xFF0B1026), 0.35f))
         val m2 = Path().apply {
             moveTo(0f, h * 0.82f)
             cubicTo(w * 0.3f, h * 0.68f, w * 0.6f, h * 0.80f, w, h * 0.70f)
             lineTo(w, h); lineTo(0f, h); close()
         }
-        drawPath(m2, Color(0xFF1F2560))
+        drawPath(m2, androidx.compose.ui.graphics.lerp(ceu.base, Color(0xFF0B1026), 0.6f))
         // estrada até o destino
         val estrada = Path().apply {
             moveTo(w * 0.06f, h * 0.95f)

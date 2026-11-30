@@ -169,10 +169,13 @@ class MainActivity : ComponentActivity() {
         )
         abrirLink(intent)
         setContent {
+            val ceu = lembrarCeu(this)
+            androidx.compose.runtime.CompositionLocalProvider(LocalCeu provides ceu) {
             AcordaTheme {
                 FundoNoite {
                     TelaPrincipal(prefs, versao, acoes)
                 }
+            }
             }
         }
     }
@@ -203,6 +206,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        CeuBus.atualizarClima(this)
         versao++
     }
 
@@ -440,18 +444,20 @@ fun AbaViagem(prefs: Prefs, versao: Int, acoes: Acoes, irPara: (Aba) -> Unit) {
     val saudacao = when (hora) { in 5..11 -> "Bom dia"; in 12..17 -> "Boa tarde"; else -> "Boa noite" }
 
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+        val ceu = LocalCeu.current
         Column(Modifier.weight(1f)) {
-            Text(saudacao, fontSize = 14.sp, color = TextoSuave)
+            Text(saudacao + if (ceu.chuva) " · chovendo por aí 🌧" else "", fontSize = 14.sp, color = Color.White.copy(alpha = 0.75f))
             Text("Acorda Aí", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
         }
         Box(
             Modifier.size(44.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Sol, SolForte))),
             contentAlignment = Alignment.Center
-        ) { Text("☾", color = Noite, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+        ) { Text(if (ceu.sol != null) "☀" else "☾", color = Noite, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
     }
 
     Box(Modifier.fillMaxWidth().height(165.dp)) {
         IlustracaoNoite(Modifier.fillMaxSize())
+        if (ceu.chuva) Chuva(Modifier.matchParentSize().clip(RoundedCornerShape(28.dp)), 45)
         Text(
             "Durma na viagem.\nA gente te acorda.",
             color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, lineHeight = 23.sp,
@@ -765,6 +771,18 @@ fun AbaAjustes(prefs: Prefs, versao: Int, acoes: Acoes) {
         }
         LinhaSwitch("Alarme se o GPS perder sinal", "Estima a chegada e toca se estiver perto", alertaSinal) {
             alertaSinal = it; prefs.alertaSinal = it
+        }
+    }
+
+    var temaHorario by remember { mutableStateOf(prefs.temaHorario) }
+    var mostrarChuva by remember { mutableStateOf(prefs.mostrarChuva) }
+    Bloco("Aparência", Icons.Filled.Settings) {
+        LinhaSwitch("Cores conforme o horário", "Madrugada estrelada, manhã azul, laranja do entardecer", temaHorario) {
+            temaHorario = it; prefs.temaHorario = it
+        }
+        LinhaSwitch("Mostrar quando está chovendo", "Consulta o tempo da sua região (usa internet)", mostrarChuva) {
+            mostrarChuva = it; prefs.mostrarChuva = it
+            if (it) CeuBus.atualizarClima(ctx, forcar = true)
         }
     }
 

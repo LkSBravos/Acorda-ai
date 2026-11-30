@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -41,10 +42,16 @@ fun AcordaTheme(content: @Composable () -> Unit) {
 
 @Composable
 fun FundoNoite(content: @Composable BoxScope.() -> Unit) {
+    val ceu = LocalCeu.current
+    val topo by androidx.compose.animation.animateColorAsState(ceu.topo, androidx.compose.animation.core.tween(1500), label = "topo")
+    val base by androidx.compose.animation.animateColorAsState(ceu.base, androidx.compose.animation.core.tween(1500), label = "base")
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Noite2, Noite, Noite))),
-        content = content
-    )
+            .background(Brush.verticalGradient(0f to topo, 0.45f to base, 1f to androidx.compose.ui.graphics.lerp(base, Noite, 0.55f)))
+    ) {
+        FundoEstrelas(ceu.estrelas, Modifier.fillMaxSize())
+        if (ceu.chuva) Chuva(Modifier.fillMaxSize(), 70)
+        content()
+    }
 }
