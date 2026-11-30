@@ -32,6 +32,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Calendar
+import kotlin.math.sin
 
 /** Como o céu está agora: cores do fundo, estrelas, sol e chuva. */
 data class Ceu(
