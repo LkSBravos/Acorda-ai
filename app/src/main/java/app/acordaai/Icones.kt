@@ -1,4 +1,4 @@
-package br.lucas.acordaai
+package app.acordaai
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType

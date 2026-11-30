@@ -96,7 +96,7 @@
             android:launchMode="singleInstance"
             android:showWhenLocked="true"
             android:turnScreenOn="true"
-            android:taskAffinity="br.lucas.acordaai.alarme" />
+            android:taskAffinity="app.acordaai.alarme" />
 
         <service
             android:name=".TrackingService"

@@ -1,4 +1,4 @@
-package br.lucas.acordaai
+package app.acordaai
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode

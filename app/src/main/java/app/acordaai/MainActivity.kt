@@ -1,4 +1,4 @@
-package br.lucas.acordaai
+package app.acordaai
 
 import android.Manifest
 import androidx.compose.material3.Scaffold

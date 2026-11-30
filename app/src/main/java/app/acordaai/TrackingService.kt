@@ -1,4 +1,4 @@
-package br.lucas.acordaai
+package app.acordaai
 
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
@@ -50,8 +50,8 @@ object TripBus {
 class TrackingService : Service(), LocationListener {
 
     companion object {
-        const val ACTION_START = "br.lucas.acordaai.START"
-        const val ACTION_STOP = "br.lucas.acordaai.STOP"
+        const val ACTION_START = "app.acordaai.START"
+        const val ACTION_STOP = "app.acordaai.STOP"
 
         const val CH_VIAGEM = "viagem"
         const val CH_CIDADE = "cidade"

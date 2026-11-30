@@ -1,4 +1,4 @@
-package br.lucas.acordaai
+package app.acordaai
 
 import android.os.Build
 import android.os.Bundle

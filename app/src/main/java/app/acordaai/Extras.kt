@@ -1,4 +1,4 @@
-package br.lucas.acordaai
+package app.acordaai
 
 import android.content.ComponentName
 import android.content.Context
@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 object IconeApp {
     val opcoes = listOf("IconePadrao" to "Noite", "IconeDia" to "Dia", "IconeAurora" to "Aurora", "IconePorDoSol" to "Pôr do sol")
 
-    private fun comp(ctx: Context, nome: String) = ComponentName(ctx.packageName, "br.lucas.acordaai.$nome")
+    private fun comp(ctx: Context, nome: String) = ComponentName(ctx.packageName, "app.acordaai.$nome")
 
     fun atual(ctx: Context): String {
         val pm = ctx.packageManager

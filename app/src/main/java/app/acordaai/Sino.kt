@@ -1,4 +1,4 @@
-package br.lucas.acordaai
+package app.acordaai
 
 import android.media.AudioAttributes
 import android.media.AudioFormat

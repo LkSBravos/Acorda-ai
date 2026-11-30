@@ -1,4 +1,4 @@
-package br.lucas.acordaai
+package app.acordaai
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
