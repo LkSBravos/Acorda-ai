@@ -457,9 +457,11 @@ fun TelaLeitor(livroId: String, fechar: () -> Unit) {
 
         Box(Modifier.weight(1f)) {
             if (livro.tipo == "pdf") LeitorPdf(livro, estado) else LeitorTexto(livro, estado, fonte, tinta)
-            AnimatedVisibility(aviso != null, modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp)) {
-                Text(aviso ?: "", color = Noite, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Sol).padding(horizontal = 16.dp, vertical = 8.dp))
+            val av = aviso
+            if (av != null) {
+                Text(av, color = Noite, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
+                        .clip(RoundedCornerShape(20.dp)).background(Sol).padding(horizontal = 16.dp, vertical = 8.dp))
             }
         }
 
