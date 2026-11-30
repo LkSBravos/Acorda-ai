@@ -468,11 +468,11 @@ fun TelaLeitor(livroId: String, fechar: () -> Unit) {
                     }
                     .padding(horizontal = 8.dp, vertical = 2.dp)
             ) {
-                Text(
-                    (if (pausado) "▶ " else "❚❚ ") + relogioLongo(lido), style = EstiloRelogio, fontSize = 19.sp,
-                    color = if (pausado) Color.White.copy(alpha = 0.5f) else Color.White
-                )
-                if (pausado) Text(relogioLongo(pausaAtual), style = EstiloRelogio, fontSize = 15.sp, color = CorPausa)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (pausado) "▶ " else "❚❚ ", color = if (pausado) Color.White.copy(alpha = 0.5f) else Color.White, fontSize = 12.sp)
+                    RelogioTexto(relogioLongo(lido), 18.sp, if (pausado) Color.White.copy(alpha = 0.5f) else Color.White)
+                }
+                if (pausado) RelogioTexto(relogioLongo(pausaAtual), 14.sp, CorPausa)
             }
             Spacer(Modifier.width(4.dp))
             Button(

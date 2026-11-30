@@ -70,13 +70,24 @@ import kotlin.math.max
 /** Laranja levemente avermelhado do contador de pausa. */
 val CorPausa = Color(0xFFFF8566)
 
-/** Números grandes e finos, como no Flipd. */
-val EstiloRelogio = TextStyle(
-    fontFamily = FontFamily.SansSerif,
-    fontWeight = FontWeight.Thin,
-    fontFeatureSettings = "tnum",
-    letterSpacing = 1.sp
-)
+/** Números do cronômetro em Libre Baskerville (versão livre e gratuita da Baskerville). */
+val FonteRelogio = FontFamily(androidx.compose.ui.text.font.Font(R.font.libre_baskerville))
+
+val EstiloRelogio = TextStyle(fontFamily = FonteRelogio, fontWeight = FontWeight.Normal)
+
+/** Cronômetro com cada dígito numa "casinha" do mesmo tamanho, pra os números não ficarem pulando. */
+@Composable
+fun RelogioTexto(texto: String, tamanho: androidx.compose.ui.unit.TextUnit, cor: Color) {
+    val dens = androidx.compose.ui.platform.LocalDensity.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        texto.forEach { ch ->
+            val largura = with(dens) { (tamanho * (if (ch == ':') 0.32f else 0.72f)).toDp() }
+            Box(Modifier.width(largura), contentAlignment = Alignment.Center) {
+                Text(ch.toString(), style = EstiloRelogio, fontSize = tamanho, color = cor, maxLines = 1, softWrap = false)
+            }
+        }
+    }
+}
 
 /**
  * Sessão de leitura em andamento, guardada no celular (sobrevive a fechar o app ou bloquear a tela).
@@ -184,17 +195,13 @@ fun TelaFoco(livroId: String, fechar: () -> Unit) {
             Text(livro.titulo, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(36.dp))
-            Text(
-                relogioLongo(lido), style = EstiloRelogio, fontSize = 64.sp,
-                color = if (pausado) Color.White.copy(alpha = 0.45f) else Color.White
+            RelogioTexto(relogioLongo(lido), 56.sp, if (pausado) Color.White.copy(alpha = 0.45f) else Color.White
             )
             Text(if (pausado) "leitura pausada" else "lendo", color = TextoSuave, fontSize = 14.sp, letterSpacing = 1.sp)
             Spacer(Modifier.height(22.dp))
             if (pausado || pausaTotal > 0) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        relogioLongo(if (pausado) pausaAtual else pausaTotal), style = EstiloRelogio, fontSize = 34.sp,
-                        color = CorPausa.copy(alpha = if (pausado) 1f else 0.55f)
+                    RelogioTexto(relogioLongo(if (pausado) pausaAtual else pausaTotal), 34.sp, CorPausa.copy(alpha = if (pausado) 1f else 0.55f)
                     )
                     Text(if (pausado) "em pausa" else "pausas no total", color = CorPausa.copy(alpha = 0.8f), fontSize = 13.sp)
                 }
