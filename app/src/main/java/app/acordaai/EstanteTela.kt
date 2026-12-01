@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -90,6 +91,8 @@ fun TelaEstante(fechar: () -> Unit) {
     var arrasto by remember { mutableStateOf<Arrasto?>(null) }
     var detalhe by remember { mutableStateOf<Livro?>(null) }
     var aba by remember { mutableIntStateOf(0) }
+    val pedirCompartilhar = remember { mutableStateOf(false) }
+    val gerandoImg = remember { mutableStateOf(false) }
 
     val e = if (plus) ESTILOS_ESTANTE[estilo] else ESTILOS_ESTANTE[0]
     val itensUsados = if (plus) enfeites else enfeites.filter { it in GRATIS_ESTANTE }.toSet()
@@ -112,6 +115,11 @@ fun TelaEstante(fechar: () -> Unit) {
                 Text("Minha estante", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
                 Text("$terminados ${if (terminados == 1) "terminado" else "terminados"}" + (if (lendo > 0) " · $lendo com marcador" else ""), color = TextoSuave, fontSize = 13.sp)
             }
+            if (!editando) Text(
+                if (gerandoImg.value) "…" else "📤", fontSize = 18.sp,
+                modifier = Modifier.padding(end = 8.dp).clip(RoundedCornerShape(14.dp)).background(Sol.copy(alpha = 0.14f))
+                    .clickable { pedirCompartilhar.value = true }.padding(horizontal = 12.dp, vertical = 7.dp)
+            )
             Text(
                 if (editando) "✓ Pronto" else "✋ Arrumar",
                 color = if (editando) Noite else Sol, fontWeight = FontWeight.Bold, fontSize = 14.sp,
@@ -137,6 +145,81 @@ fun TelaEstante(fechar: () -> Unit) {
         fun posPend(k: String) = pend[k] ?: padraoPendurado(k)
         var zoom by remember { mutableStateOf(1f) }
         var desloc by remember { mutableStateOf(Offset.Zero) }
+
+        val pintar: (DrawScope, Arrasto?, Float, Boolean) -> Unit = { ds, arr, t, ed ->
+          with(ds) {
+            val d = dens
+            val editando = ed
+            // fundo e moldura
+            val fundoMad = lerp(e.sombra, Color.Black, 0.45f)
+            drawRoundRect(Brush.verticalGradient(listOf(lerp(fundoMad, Color.Black, 0.3f), fundoMad)), Offset.Zero, Size(largCont, altCont), CornerRadius(14 * d))
+            if (fundoUsado == "madeira") veios(0f, 0f, largCont, altCont, false, 3, d) else fundoEstante(fundoUsado, 10 * d, 8 * d, largCont - 20 * d, altCont - 8 * d, d)
+            drawRect(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Transparent), startX = 10 * d, endX = 40 * d), Offset(10 * d, 0f), Size(30 * d, altCont))
+            drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)), startX = largCont - 40 * d, endX = largCont - 10 * d), Offset(largCont - 40 * d, 0f), Size(30 * d, altCont))
+            drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.4f), Color.Transparent), startY = 8 * d, endY = 30 * d), Offset(0f, 8 * d), Size(largCont, 22 * d))
+            listOf(0f, largCont - 10 * d).forEach { lx ->
+                drawRect(Brush.horizontalGradient(listOf(lerp(e.madeira, Color.White, 0.15f), e.madeira, lerp(e.madeira, Color.Black, 0.3f)), startX = lx, endX = lx + 10 * d), Offset(lx, 0f), Size(10 * d, altCont))
+                veios(lx, 0f, 10 * d, altCont, false, lx.toInt(), d)
+            }
+            drawRect(Brush.verticalGradient(listOf(lerp(e.madeira, Color.White, 0.18f), e.madeira), startY = 0f, endY = 8 * d), Offset.Zero, Size(largCont, 8 * d))
+            if ("cordao" in itensUsados) cordaoDeLuz(16 * d, largCont - 32 * d, 10 * d, d, t)
+            for (p in 0 until prateleiras) {
+                val base = baseDe(p)
+                if (usarLuz) drawOval(Brush.radialGradient(listOf(Color(0xFFFFD27A).copy(alpha = 0.22f), Color.Transparent), center = Offset(largCont / 2, base - 70 * d), radius = largCont * 0.5f),
+                    Offset(0f, base - 140 * d), Size(largCont, 160 * d))
+                tabua(8 * d, base, largCont - 16 * d, e.madeira, e.sombra, d, p + 1)
+                if (editando) for (sl in 0 until POR_PRAT) drawRoundRect(Color.White.copy(alpha = 0.06f), Offset(20 * d + sl * slot + 2 * d, base - 4 * d), Size(slot - 4 * d, 3 * d), CornerRadius(1.5f * d))
+            }
+            // onde vai cair
+            if (arr?.item != null) {
+                val n = arr.item.slots
+                val s = (((arr.dedo.x - arr.pegaX) - 20 * d) / slot).roundToInt().coerceIn(0, POR_PRAT - n)
+                val p = ((arr.dedo.y - arr.pegaY - teto - 8 * d + 18 * d) / (150 * d) - 1).roundToInt().coerceIn(0, prateleiras - 1)
+                val b = baseDe(p)
+                drawRoundRect(Sol.copy(alpha = 0.18f), Offset(20 * d + s * slot, b - 120 * d), Size(n * slot, 120 * d), CornerRadius(8 * d))
+                drawRoundRect(Sol.copy(alpha = 0.8f), Offset(20 * d + s * slot, b - 120 * d), Size(n * slot, 120 * d), CornerRadius(8 * d), style = Stroke(1.5f * d))
+            }
+            fun desenhaItem(it: ItemEstante, x: Float, base: Float) {
+                val l = it.livro
+                if (l != null) lombadaDe(l.titulo, x, base, slot, d, marcador = l.terminado == 0L)
+                else enfeite(it.tipo, x, base, it.slots * slot, d, t, variantes[it.tipo] ?: 0, pel, roupa)
+            }
+            arrumacao.forEach { pos -> if (arr?.chave != pos.item.chave) desenhaItem(pos.item, 20 * d + pos.slot * slot, baseDe(pos.prateleira)) }
+            // pendurados
+            penduradosAtivos.forEach { k ->
+                if (arr?.chave == k) return@forEach
+                val (pr, fr) = posPend(k)
+                if (k.startsWith("samambaia")) samambaia(fr * largCont, 8 * d, d, t + if (k.endsWith("1")) 1.5f else 0f)
+                else hera(fr * largCont, baseDe(pr) + 8 * d, d, t + if (k.endsWith("1")) 2f else 0f)
+            }
+            // o que está na mão, por cima de tudo
+            if (arr != null) {
+                val x = arr.dedo.x - arr.pegaX; val y = arr.dedo.y - arr.pegaY
+                scale(1.08f, Offset(arr.dedo.x, arr.dedo.y)) {
+                    when {
+                        arr.item != null -> desenhaItem(arr.item, x, y)
+                        arr.chave.startsWith("samambaia") -> samambaia(x, 8 * d, d, t)
+                        else -> hera(x, y, d, t)
+                    }
+                }
+            }
+          }
+        }
+        var gerando by gerandoImg
+        val escopoC = rememberCoroutineScope()
+        fun compartilhar() {
+            if (gerando) return
+            gerando = true
+            escopoC.launch {
+                val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    try { CompartilharEstante.gerar(ctx, largCont, altCont, terminados) { ds -> pintar(ds, null, tAnim, false) } } catch (_: Throwable) { null }
+                }
+                gerando = false
+                if (ok == null) ErroBus.msg.value = "Não consegui gerar a imagem" else CompartilharEstante.abrir(ctx, ok)
+            }
+        }
+
+        LaunchedEffect(pedirCompartilhar.value) { if (pedirCompartilhar.value) { pedirCompartilhar.value = false; compartilhar() } }
 
         if (editando) Text("Arraste livros, plantas, enfeites e o gatinho pra onde quiser. Com dois dedos você move e aproxima a estante.",
             color = Sol, fontSize = 13.sp, lineHeight = 18.sp)
@@ -246,64 +329,7 @@ fun TelaEstante(fechar: () -> Unit) {
                 }
             ) {
                 val o = limitar(desloc, zoom)
-                val t = tAnim
-                val d = dens
-                val arr = arrasto
-                withTransform({ translate(o.x, o.y); scale(zoom, zoom, Offset.Zero) }) {
-                    // fundo e moldura
-                    val fundoMad = lerp(e.sombra, Color.Black, 0.45f)
-                    drawRoundRect(Brush.verticalGradient(listOf(lerp(fundoMad, Color.Black, 0.3f), fundoMad)), Offset.Zero, Size(largCont, altCont), CornerRadius(14 * d))
-                    if (fundoUsado == "madeira") veios(0f, 0f, largCont, altCont, false, 3, d) else fundoEstante(fundoUsado, 10 * d, 8 * d, largCont - 20 * d, altCont - 8 * d, d)
-                    drawRect(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Transparent), startX = 10 * d, endX = 40 * d), Offset(10 * d, 0f), Size(30 * d, altCont))
-                    drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)), startX = largCont - 40 * d, endX = largCont - 10 * d), Offset(largCont - 40 * d, 0f), Size(30 * d, altCont))
-                    drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.4f), Color.Transparent), startY = 8 * d, endY = 30 * d), Offset(0f, 8 * d), Size(largCont, 22 * d))
-                    listOf(0f, largCont - 10 * d).forEach { lx ->
-                        drawRect(Brush.horizontalGradient(listOf(lerp(e.madeira, Color.White, 0.15f), e.madeira, lerp(e.madeira, Color.Black, 0.3f)), startX = lx, endX = lx + 10 * d), Offset(lx, 0f), Size(10 * d, altCont))
-                        veios(lx, 0f, 10 * d, altCont, false, lx.toInt(), d)
-                    }
-                    drawRect(Brush.verticalGradient(listOf(lerp(e.madeira, Color.White, 0.18f), e.madeira), startY = 0f, endY = 8 * d), Offset.Zero, Size(largCont, 8 * d))
-                    if ("cordao" in itensUsados) cordaoDeLuz(16 * d, largCont - 32 * d, 10 * d, d, t)
-                    for (p in 0 until prateleiras) {
-                        val base = baseDe(p)
-                        if (usarLuz) drawOval(Brush.radialGradient(listOf(Color(0xFFFFD27A).copy(alpha = 0.22f), Color.Transparent), center = Offset(largCont / 2, base - 70 * d), radius = largCont * 0.5f),
-                            Offset(0f, base - 140 * d), Size(largCont, 160 * d))
-                        tabua(8 * d, base, largCont - 16 * d, e.madeira, e.sombra, d, p + 1)
-                        if (editando) for (sl in 0 until POR_PRAT) drawRoundRect(Color.White.copy(alpha = 0.06f), Offset(20 * d + sl * slot + 2 * d, base - 4 * d), Size(slot - 4 * d, 3 * d), CornerRadius(1.5f * d))
-                    }
-                    // onde vai cair
-                    if (arr?.item != null) {
-                        val n = arr.item.slots
-                        val s = (((arr.dedo.x - arr.pegaX) - 20 * d) / slot).roundToInt().coerceIn(0, POR_PRAT - n)
-                        val p = ((arr.dedo.y - arr.pegaY - teto - 8 * d + 18 * d) / (150 * d) - 1).roundToInt().coerceIn(0, prateleiras - 1)
-                        val b = baseDe(p)
-                        drawRoundRect(Sol.copy(alpha = 0.18f), Offset(20 * d + s * slot, b - 120 * d), Size(n * slot, 120 * d), CornerRadius(8 * d))
-                        drawRoundRect(Sol.copy(alpha = 0.8f), Offset(20 * d + s * slot, b - 120 * d), Size(n * slot, 120 * d), CornerRadius(8 * d), style = Stroke(1.5f * d))
-                    }
-                    fun desenhaItem(it: ItemEstante, x: Float, base: Float) {
-                        val l = it.livro
-                        if (l != null) lombadaDe(l.titulo, x, base, slot, d, marcador = l.terminado == 0L)
-                        else enfeite(it.tipo, x, base, it.slots * slot, d, t, variantes[it.tipo] ?: 0, pel, roupa)
-                    }
-                    arrumacao.forEach { pos -> if (arr?.chave != pos.item.chave) desenhaItem(pos.item, 20 * d + pos.slot * slot, baseDe(pos.prateleira)) }
-                    // pendurados
-                    penduradosAtivos.forEach { k ->
-                        if (arr?.chave == k) return@forEach
-                        val (pr, fr) = posPend(k)
-                        if (k.startsWith("samambaia")) samambaia(fr * largCont, 8 * d, d, t + if (k.endsWith("1")) 1.5f else 0f)
-                        else hera(fr * largCont, baseDe(pr) + 8 * d, d, t + if (k.endsWith("1")) 2f else 0f)
-                    }
-                    // o que está na mão, por cima de tudo
-                    if (arr != null) {
-                        val x = arr.dedo.x - arr.pegaX; val y = arr.dedo.y - arr.pegaY
-                        scale(1.08f, Offset(arr.dedo.x, arr.dedo.y)) {
-                            when {
-                                arr.item != null -> desenhaItem(arr.item, x, y)
-                                arr.chave.startsWith("samambaia") -> samambaia(x, 8 * d, d, t)
-                                else -> hera(x, y, d, t)
-                            }
-                        }
-                    }
-                }
+                withTransform({ translate(o.x, o.y); scale(zoom, zoom, Offset.Zero) }) { pintar(this, arrasto, tAnim, editando) }
             }
             if (!editando) Text(
                 "Arraste pros lados · dois dedos pra aproximar", color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp,

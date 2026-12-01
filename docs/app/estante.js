@@ -363,6 +363,7 @@ function telaEstante() {
   const it = deco.itens(), fu = deco.fundo(), es = deco.estilo();
   const s = abrirSobre(`
     <div class="cabec"><button class="voltar" id="volta" aria-label="Voltar">‹</button><div class="cresce"><h1 style="margin:0">Minha estante</h1><span class="mini">${nTerm} ${nTerm === 1 ? 'terminado' : 'terminados'}${nLendo ? ` · ${nLendo} com marcador` : ''}</span></div>
+      ${estEditando ? '' : '<button class="chip" id="estShare" aria-label="Compartilhar estante">📤</button>'}
       <button class="chip ${estEditando ? 'on' : ''}" id="estArrumar">${estEditando ? '✓ Pronto' : '✋ Arrumar'}</button></div>
     <div class="pilha">
       ${estEditando ? '<p class="mini" style="color:var(--sol);margin:0">Arraste livros, plantas, enfeites e o gatinho pra onde quiser.</p>' : ''}
@@ -381,6 +382,7 @@ function telaEstante() {
     </div>`);
   montarEstante($('#estCv', s), livros, 3, true);
   $('#estArrumar', s).onclick = () => { estEditando = !estEditando; telaEstanteManter(); };
+  const bs = $('#estShare', s); if (bs) bs.onclick = () => compartilharEstante(nTerm);
   const auto = $('#estAuto', s); if (auto) auto.onclick = () => { db.set('estPos', {}); telaEstanteManter(); };
   $('#volta', s).onclick = () => { estEditando = false; fecharSobre(); };
   const pl = $('#estPlus', s); if (pl) pl.onclick = telaPlus;
@@ -397,3 +399,35 @@ function telaEstante() {
 }
 
 function telaEstanteManter() { const y = $('#sobre').scrollTop; telaEstante(); $('#sobre').scrollTop = y; }
+
+/** Gera uma imagem vertical da estante (formato Stories) e abre o compartilhar do celular. */
+async function compartilharEstante(nTerm) {
+  const src = $('#estCv'); if (!src) return;
+  const W = 1080, H = 1920, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d');
+  c.fillStyle = lin(c, 0, 0, 0, H, ['#1e2a6e', '#141a4a', '#0b0f2e']); c.fillRect(0, 0, W, H);
+  for (let i = 0; i < 110; i++) { c.globalAlpha = (50 + (i * 37) % 140) / 255; circE(c, (i * 397) % W, (i * 211) % H, i % 4 ? 1.4 : 2.6, '#fff'); }
+  c.globalAlpha = 1;
+  try { await document.fonts.load('bold 92px "Libre Baskerville"'); } catch (e) {}
+  const esc = Math.min(960 / src.width, 1380 / src.height), ew = src.width * esc, eh = src.height * esc;
+  const topo = (H - eh) / 2 - 40, tY = Math.max(150, topo - 70);
+  c.textAlign = 'center'; c.fillStyle = '#fff'; c.font = 'bold 92px "Libre Baskerville", Georgia, serif';
+  c.fillText('Minha estante', W / 2, tY - 60);
+  c.fillStyle = '#ffb547'; c.font = '44px "Libre Baskerville", Georgia, serif';
+  c.fillText(nTerm === 1 ? '1 livro terminado 📚' : `${nTerm} livros terminados 📚`, W / 2, tY + 6);
+  const x0 = (W - ew) / 2, y0 = Math.max(topo, tY + 60);
+  c.save(); c.shadowColor = '#0009'; c.shadowBlur = 60; c.shadowOffsetY = 24; rrE(c, x0, y0, ew, eh, 44, '#000'); c.restore();
+  c.save(); c.beginPath(); c.roundRect(x0, y0, ew, eh, 44); c.clip(); c.drawImage(src, x0, y0, ew, eh); c.restore();
+  c.beginPath(); c.roundRect(x0, y0, ew, eh, 44); c.strokeStyle = '#ffb54766'; c.lineWidth = 4; c.stroke();
+  const yM = Math.min(H - 150, y0 + eh + 120);
+  rrE(c, W / 2 - 300, yM - 58, 600, 124, 62, '#ffffff26');
+  c.fillStyle = '#fff'; c.font = 'bold 38px Inter, system-ui, sans-serif'; c.fillText('📍 Feito no Acorda Aí', W / 2, yM - 4);
+  c.fillStyle = '#fff4dccc'; c.font = '30px Inter, system-ui, sans-serif'; c.fillText('lksbravos.github.io/Acorda-ai', W / 2, yM + 42);
+  const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+  const arq = new File([blob], 'minha-estante.png', { type: 'image/png' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [arq] })) { await navigator.share({ files: [arq], text: 'Olha minha estante no Acorda Aí 📚🐈 https://lksbravos.github.io/Acorda-ai/' }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'minha-estante.png'; a.click();
+  toast('Imagem salva! Agora é só postar 📚');
+}

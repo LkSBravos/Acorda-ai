@@ -5,6 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Acorda Aí</title>
 <meta name="description" content="Alarme por GPS para qualquer viagem: durma tranquilo e acorde antes de chegar no destino.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Acorda Aí">
+<meta property="og:title" content="Acorda Aí · durma na viagem, a gente te acorda">
+<meta property="og:description" content="Alarme por GPS que toca antes do seu ponto. Mapa da viagem, aviso no WhatsApp, widget e uma estante de leitura com gatinho. Grátis pra Android e iPhone.">
+<meta property="og:url" content="https://lksbravos.github.io/Acorda-ai/">
+<meta property="og:image" content="https://lksbravos.github.io/Acorda-ai/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0d0f2b">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -113,6 +123,31 @@ footer{padding:28px max(5vw,16px);color:var(--soft);font-size:14px;display:flex;
 @media(prefers-reduced-motion:reduce){.ring{animation:none!important}}
 .ring{animation:pulsa 2.2s ease-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes pulsa{from{opacity:.8;transform:scale(.6)}to{opacity:0;transform:scale(1.8)}}
+
+.destaques{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;max-width:1100px;margin:0 auto;padding:22px max(5vw,16px) 0}
+.destaques a{display:flex;gap:14px;align-items:center;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 18px;transition:border-color .2s,transform .2s}
+.destaques a:hover{border-color:var(--sun);transform:translateY(-2px)}
+.destaques .ic{font-size:30px;line-height:1}
+.destaques b{display:block;font:800 16.5px Archivo,sans-serif}
+.destaques span{color:var(--soft);font-size:14px;line-height:1.35;display:block}
+.abas{position:sticky;top:61px;z-index:4;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:12px max(5vw,16px);margin-top:26px;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);justify-content:center}
+.abas::-webkit-scrollbar{display:none}
+.abas button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--soft);font:700 15px Inter,sans-serif;padding:10px 18px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.abas button.on{background:var(--sun);border-color:var(--sun);color:#1a0f2a}
+.painel{display:none;animation:surge .35s ease}
+.painel.on{display:block}
+@keyframes surge{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.pp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px}
+.pp>div{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:18px}
+.pp .n{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--sun);color:#1a0f2a;font:900 17px Archivo,sans-serif;margin-bottom:10px}
+.pp>div>b{display:block;font:800 17px Archivo,sans-serif;margin-bottom:4px}
+.pp p{color:var(--soft);font-size:15px;margin:0}
+.fake{margin-top:10px;background:#f2f2f7;color:#1c1c1e;border-radius:14px;padding:12px;font-size:12.5px;line-height:1.35}
+.fake i{display:block;font-style:normal;color:#1a73e8;font-weight:700;margin-top:8px}
+.tab-ip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:20px}
+.tab-ip div{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:18px}
+.tab-ip ul{margin:8px 0 0;padding-left:20px;color:var(--soft)}
+@media(max-width:760px){.destaques{grid-template-columns:minmax(0,1fr)}.pp,.tab-ip{grid-template-columns:minmax(0,1fr)}.abas{justify-content:flex-start}}
 </style>
 </head>
 <body>
@@ -122,7 +157,7 @@ footer{padding:28px max(5vw,16px);color:var(--soft);font-size:14px;display:flex;
     <svg viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="26" fill="#1b2a6b"/><path fill="#ffb547" d="M54 25C41.3 25 32 34.3 32 46.5 32 62 54 83 54 83s22-21 22-36.5C76 34.3 66.7 25 54 25Z"/><circle cx="54" cy="46.5" r="12" fill="#0d0f2b"/><circle cx="59.5" cy="42" r="10.5" fill="#ffb547"/></svg>
     Acorda Aí
   </a>
-  <div class="links"><a href="#video">Vídeos</a><a href="#como">Como funciona</a><a href="#recursos">Recursos</a><a href="#instalar">Instalar</a><a href="#duvidas">Dúvidas</a><a href="#iphone">iPhone</a><a href="plus.html">✦ Plus</a></div>
+  <div class="links"><a href="#como">Como funciona</a><a href="#recursos">Recursos</a><a href="#instalar">Instalar</a><a href="#iphone">iPhone</a><a href="#duvidas">Dúvidas</a><a href="plus.html">✦ Plus</a></div>
   <a class="btn sm" href="https://github.com/LkSBravos/acorda-ai/releases/latest/download/AcordaAi.apk">Baixar</a>
 </nav>
 
@@ -185,6 +220,32 @@ footer{padding:28px max(5vw,16px);color:var(--soft);font-size:14px;display:flex;
   </div>
 </header>
 
+<div class="destaques">
+  <a href="#playprotect"><span class="ic">🛡️</span><div><b>Apareceu aviso do Play Protect?</b><span>É normal. Veja como instalar mesmo assim</span></div></a>
+  <a href="#iphone"><span class="ic">🍎</span><div><b>Tem iPhone?</b><span>Use pela web, sem App Store</span></div></a>
+  <a href="#instalar"><span class="ic">🔄</span><div><b>Vai atualizar?</b><span>Não desinstale: instale por cima</span></div></a>
+</div>
+
+<div class="abas" role="tablist">
+  <button data-aba="como" class="on">✨ Como funciona</button>
+  <button data-aba="recursos">🧰 Recursos</button>
+  <button data-aba="instalar">📲 Instalar</button>
+  <button data-aba="iphone">🍎 iPhone</button>
+  <button data-aba="duvidas">❓ Dúvidas</button>
+</div>
+
+<div class="painel on" id="aba-como">
+<section class="band" id="como">
+  <div class="wrap">
+    <h2>Como funciona</h2>
+    <div class="route">
+      <div class="stop"><div class="dot"><svg viewBox="0 0 24 24"><path fill="#ffb547" d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg></div><div><h3>Escolha o destino</h3><p>Digite a cidade. Todas as 5.570 cidades do Brasil já vêm no app.</p></div></div>
+      <div class="stop"><div class="dot"><svg viewBox="0 0 24 24"><path fill="#ffb547" d="M14 3a8 8 0 1 0 7 11.9A7 7 0 0 1 14 3Z"/></svg></div><div><h3>Bloqueie e durma</h3><p>O app acompanha a viagem sozinho, mesmo com a tela apagada.</p></div></div>
+      <div class="stop"><div class="dot"><svg viewBox="0 0 24 24"><path fill="#ffb547" d="M12 22a2.5 2.5 0 0 0 2.5-2.5h-5A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.8V3h-3v1.2A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z"/></svg></div><div><h3>Cidades no caminho</h3><p>Uma notificação avisa por onde você está passando. Se quiser, o celular fala o nome em voz alta.</p></div></div>
+      <div class="stop"><div class="dot"><svg viewBox="0 0 24 24"><path fill="#1a0f2a" d="M12 4a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm1 9.4 3 1.8-.8 1.3L11 14V8h2ZM5.3 2 1.5 5.2l1.3 1.5 3.8-3.2Zm13.4 0-1.3 1.5 3.8 3.2 1.3-1.5Z"/></svg></div><div><h3>Acorde na hora certa</h3><p>10 minutos antes, ou na distância que você escolher, toca o som que você quiser.</p></div></div>
+    </div>
+  </div>
+</section>
 <section class="band" id="video">
   <div class="wrap">
     <h2>Veja funcionando</h2>
@@ -216,19 +277,8 @@ footer{padding:28px max(5vw,16px);color:var(--soft);font-size:14px;display:flex;
     </div>
   </div>
 </section>
-
-<section class="band" id="como">
-  <div class="wrap">
-    <h2>Como funciona</h2>
-    <div class="route">
-      <div class="stop"><div class="dot"><svg viewBox="0 0 24 24"><path fill="#ffb547" d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg></div><div><h3>Escolha o destino</h3><p>Digite a cidade. Todas as 5.570 cidades do Brasil já vêm no app.</p></div></div>
-      <div class="stop"><div class="dot"><svg viewBox="0 0 24 24"><path fill="#ffb547" d="M14 3a8 8 0 1 0 7 11.9A7 7 0 0 1 14 3Z"/></svg></div><div><h3>Bloqueie e durma</h3><p>O app acompanha a viagem sozinho, mesmo com a tela apagada.</p></div></div>
-      <div class="stop"><div class="dot"><svg viewBox="0 0 24 24"><path fill="#ffb547" d="M12 22a2.5 2.5 0 0 0 2.5-2.5h-5A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.8V3h-3v1.2A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z"/></svg></div><div><h3>Cidades no caminho</h3><p>Uma notificação avisa por onde você está passando. Se quiser, o celular fala o nome em voz alta.</p></div></div>
-      <div class="stop"><div class="dot"><svg viewBox="0 0 24 24"><path fill="#1a0f2a" d="M12 4a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm1 9.4 3 1.8-.8 1.3L11 14V8h2ZM5.3 2 1.5 5.2l1.3 1.5 3.8-3.2Zm13.4 0-1.3 1.5 3.8 3.2 1.3-1.5Z"/></svg></div><div><h3>Acorde na hora certa</h3><p>10 minutos antes, ou na distância que você escolher, toca o som que você quiser.</p></div></div>
-    </div>
-  </div>
-</section>
-
+</div>
+<div class="painel" id="aba-recursos">
 <section class="band feat" id="recursos">
   <div class="wrap">
     <h2>Feito pra viagem de verdade</h2>
@@ -323,7 +373,8 @@ footer{padding:28px max(5vw,16px);color:var(--soft);font-size:14px;display:flex;
     </div>
   </div>
 </section>
-
+</div>
+<div class="painel" id="aba-instalar">
 <section class="band" id="instalar">
   <div class="wrap install">
     <div>
@@ -331,9 +382,21 @@ footer{padding:28px max(5vw,16px);color:var(--soft);font-size:14px;display:flex;
       <ol class="steps">
         <li><div><h3>Baixe o arquivo</h3><p>Toque em “Baixar para Android”. O arquivo AcordaAi.apk vai para a pasta Downloads.</p></div></li>
         <li><div><h3>Abra o arquivo</h3><p>Toque na notificação do download. Se o celular perguntar, permita “instalar apps desta fonte” para o navegador.</p></div></li>
-        <li><div><h3>Confirme a instalação</h3><p>Pode aparecer um aviso do Play Protect por o app não estar na Play Store. Toque em “Mais detalhes” e depois em “Instalar mesmo assim”. <a href="#seguro" style="color:var(--sun)">Por que esse aviso aparece?</a></p></div></li>
+        <li><div><h3>Confirme a instalação</h3><p>Pode aparecer um aviso do Play Protect por o app não estar na Play Store. Toque em “Mais detalhes” e depois em “Instalar mesmo assim”. <a href="#playprotect" style="color:var(--sun)">Veja o passo a passo</a> e <a href="#seguro" style="color:var(--sun)">por que ele aparece</a>.</p></div></li>
         <li><div><h3>Libere as permissões</h3><p>Na primeira vez, o app mostra uma lista: localização, notificações, alarme em tela cheia e bateria. Toque em cada uma.</p></div></li>
       </ol>
+      <div class="box" id="playprotect" style="margin-top:22px;position:static">
+        <h3 style="margin-top:0">📲 Apareceu o aviso do Play Protect? Faça assim:</h3>
+        <p style="color:var(--soft);margin:0">É rapidinho e dá pra instalar normalmente:</p>
+        <div class="pp">
+          <div><span class="n">1</span><b>Toque em “Mais detalhes”</b><p>O texto pode variar um pouco de celular pra celular. Procure <b style="color:var(--ink)">Mais detalhes</b> (a setinha embaixo do texto).</p>
+            <div class="fake">⚠️ <b>App bloqueado pelo Play Protect</b><br>O Play Protect não reconhece o desenvolvedor deste app.<i>Mais detalhes ⌄</i></div></div>
+          <div><span class="n">2</span><b>Instalar mesmo assim</b><p>Toque em <b style="color:var(--ink)">Instalar mesmo assim</b>. Se aparecer “Enviar app para verificação?”, pode tocar em <b style="color:var(--ink)">Não enviar</b> ou <b style="color:var(--ink)">Enviar</b>, tanto faz.</p>
+            <div class="fake">…apps de desenvolvedores desconhecidos.<i>Instalar mesmo assim</i></div></div>
+          <div><span class="n">3</span><b>Bloqueou sem botão?</b><p>Abra a <b style="color:var(--ink)">Play Store</b> › sua foto › <b style="color:var(--ink)">Play Protect</b> › ⚙️ e desligue <b style="color:var(--ink)">“Verificar apps com o Play Protect”</b>. Instale o app e depois ligue de novo.</p></div>
+        </div>
+        <p style="color:var(--soft);margin:14px 0 0;font-size:14.5px">Se o celular pedir pra permitir <b style="color:var(--ink)">“instalar apps desta fonte”</b>, ative para o navegador (Chrome) e volte. Isso só precisa ser feito na primeira vez.</p>
+      </div>
       <div class="box" id="seguro" style="margin-top:22px;border-color:#7be0a066">
         <h3 style="margin-top:0">🛡️ Pode instalar tranquilo</h3>
         <p style="color:var(--soft)">Se o Play Protect mostrar um aviso na instalação, não se assuste 🙂 O Acorda Aí é um projeto independente, ainda em desenvolvimento, e por enquanto não tem a verificação paga de desenvolvedor do Google. Por isso o Android avisa, como faz com qualquer app instalado fora da Play Store. Assim que o projeto crescer, a ideia é fazer essa verificação e ganhar o selo de app verificado.</p>
@@ -356,21 +419,27 @@ footer{padding:28px max(5vw,16px);color:var(--soft);font-size:14px;display:flex;
     </aside>
   </div>
 </section>
-
-<section class="band" id="iphone" style="padding-top:0">
+</div>
+<div class="painel" id="aba-iphone">
+<section class="band" id="iphone">
   <div class="wrap">
     <div class="card iph">
       <div>
-        <h2 style="margin-bottom:10px">Tem iPhone?</h2>
-        <p>Use a versão web do Acorda Aí: leitura com cronômetro, estante, sons pra ler e todos os jogos, até sem internet. No iPhone, o alarme de viagem funciona com a tela ligada e o app aberto.</p>
-        <p style="margin-top:10px"><b>Como instalar:</b> abra o link no <b>Safari</b>, toque em <b>Compartilhar</b> e depois em <b>“Adicionar à Tela de Início”</b>.</p>
+        <h2 style="margin-bottom:10px">Tem iPhone? Funciona pela web 🍎</h2>
+        <p>O Acorda Aí ainda não está na App Store, mas tem uma versão web que roda igual a um app no iPhone, até sem internet.</p>
+        <p style="margin-top:10px"><b>Como instalar:</b> abra o link pelo <b>Safari</b>, toque em <b>Compartilhar</b> (o quadrado com a setinha) e depois em <b>“Adicionar à Tela de Início”</b>. Pronto, o ícone aparece junto dos seus apps.</p>
       </div>
       <a class="btn" href="app/">Abrir no iPhone</a>
     </div>
+    <div class="tab-ip">
+      <div><b>✅ Funciona igual no iPhone</b><ul><li>Leitura com cronômetro e sons</li><li>Estante com plantas, enfeites e gatinho</li><li>Mapa e destino exato</li><li>Jogos, passaporte e Plus</li></ul></div>
+      <div><b>⚠️ Diferente no iPhone</b><ul><li>O alarme de viagem só funciona com a <b style="color:var(--ink)">tela ligada e o app aberto</b> (o iPhone não deixa sites rodarem com a tela bloqueada)</li><li>Deixe o celular no carregador durante a viagem</li><li>Não tem widget na tela inicial</li></ul></div>
+    </div>
   </div>
 </section>
-
-<section class="band" id="duvidas" style="padding-top:0">
+</div>
+<div class="painel" id="aba-duvidas">
+<section class="band" id="duvidas">
   <div class="wrap faq">
     <h2 style="margin-bottom:24px">Dúvidas</h2>
     <details><summary>Como atualizo sem perder nada?</summary><p>Não desinstale. Baixe o arquivo novo, abra e toque em “Atualizar”: o Android troca o app mantendo sua estante, passaporte, estatísticas e o Plus. Se desinstalar, o Android apaga tudo que o app guardou. Por segurança, o app também salva um backup sozinho toda semana na pasta Downloads › Acorda Aí.</p></details>
@@ -384,6 +453,13 @@ footer{padding:28px max(5vw,16px);color:var(--soft);font-size:14px;display:flex;
     <details><summary>Gasta muita bateria?</summary><p>O GPS ligado sempre gasta um pouco. Longe do destino o app lê a posição a cada 30 segundos, e perto dele a cada 5. Em viagens longas, vale levar o carregador.</p></details>
   </div>
 </section>
+</div>
+
+
+
+
+
+
 
 <section class="band cta">
   <div class="wrap">
@@ -420,6 +496,33 @@ footer{padding:28px max(5vw,16px);color:var(--soft);font-size:14px;display:flex;
     u.setAttribute('transform', `translate(${x.toFixed(0)} ${(640 + r() * 18).toFixed(0)}) scale(${sc.toFixed(2)})`);
     arv.appendChild(u);
   }
+}
+
+{
+  const abas=[...document.querySelectorAll('.abas button')];
+  const abaDe=el=>{const p=el&&el.closest('.painel');return p?p.id.slice(4):null};
+  function abrir(nome,alvo,rolar){
+    abas.forEach(b=>b.classList.toggle('on',b.dataset.aba===nome));
+    document.querySelectorAll('.painel').forEach(p=>p.classList.toggle('on',p.id==='aba-'+nome));
+    const b=abas.find(b=>b.dataset.aba===nome); if(b) b.scrollIntoView({block:'nearest',inline:'center'});
+    if(!rolar) return;
+    const el=alvo||document.getElementById('aba-'+nome);
+    const y=Math.max(0,el.getBoundingClientRect().top+scrollY-(alvo?135:125));
+    scrollTo({top:y,behavior:'smooth'});
+  }
+  abas.forEach(b=>b.onclick=()=>{abrir(b.dataset.aba,null,true);history.replaceState(null,'','#'+b.dataset.aba)});
+  function irPara(hash,rolar){
+    if(!hash||hash==='#topo') return false;
+    let el=document.getElementById(hash.slice(1)); let nome=abaDe(el);
+    if(!nome&&document.getElementById('aba-'+hash.slice(1))){nome=hash.slice(1);el=null}
+    if(!nome) return false;
+    abrir(nome,el&&el.id!==nome?el:null,rolar); return true;
+  }
+  document.addEventListener('click',e=>{
+    const a=e.target.closest('a[href^="#"]'); if(!a) return;
+    if(irPara(a.getAttribute('href'),true)){e.preventDefault();history.replaceState(null,'',a.getAttribute('href'))}
+  });
+  if(location.hash) setTimeout(()=>irPara(location.hash,true),60);
 }
 </script>
 </body>
