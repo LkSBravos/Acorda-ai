@@ -40,7 +40,13 @@ data class TripState(
     val semSinal: Boolean = false,
     val esperandoGps: Boolean = true,
     val alarmeTocando: Boolean = false,
-    val motivo: String? = null
+    val motivo: String? = null,
+    val lat: Double? = null,
+    val lon: Double? = null,
+    val destLat: Double? = null,
+    val destLon: Double? = null,
+    /** Caminho já percorrido (lat, lon), um ponto a cada ~80 m. */
+    val rota: List<Pair<Double, Double>> = emptyList()
 )
 
 object TripBus {
@@ -251,6 +257,11 @@ class TrackingService : Service(), LocationListener {
             if ((eta != null && eta <= m) || (eta == null && dist <= m * 0.8)) { avisoEnviado = true; avisarContato(d.rotulo, eta) }
         }
 
+        val rotaAtual = TripBus.state.value.rota
+        val ultimoPonto = rotaAtual.lastOrNull()
+        val novaRota = if (ultimoPonto == null || Geo.km(ultimoPonto.first, ultimoPonto.second, loc.latitude, loc.longitude) > 0.08)
+            (rotaAtual + (loc.latitude to loc.longitude)).let { if (it.size > 3000) it.filterIndexed { i, _ -> i % 2 == 0 } else it } else rotaAtual
+
         TripBus.state.value = TripBus.state.value.copy(
             ativa = true,
             destino = d.rotulo,
@@ -260,7 +271,9 @@ class TrackingService : Service(), LocationListener {
             velocidadeKmh = vel,
             semSinal = false,
             esperandoGps = false,
-            cidadeAtual = cidadeAtual
+            cidadeAtual = cidadeAtual,
+            lat = loc.latitude, lon = loc.longitude, destLat = d.lat, destLon = d.lon,
+            rota = novaRota
         )
         atualizarNotifViagem()
     }

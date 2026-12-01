@@ -662,6 +662,7 @@ fun TelaViagem(t: TripState, acoes: Acoes) {
         Bloquinho("GPS", if (t.semSinal) "sem sinal" else if (t.esperandoGps) "buscando" else "ok", Modifier.weight(1f),
             cor = if (t.semSinal) Vermelho else if (t.esperandoGps) Sol else Verde)
     }
+    CartaoMapa(t)
     BotaoAvisarChegada(t.destino, t.etaMin)
 
     if (t.alarmeTocando) {
