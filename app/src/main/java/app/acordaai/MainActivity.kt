@@ -202,7 +202,19 @@ class MainActivity : ComponentActivity() {
 
     /** Link de grupo de leitura vindo de um amigo (acordaai://grupo?d=...). */
     private fun abrirLink(i: Intent?) {
-        val u = i?.data ?: return
+        // atalho / widget / favorito: já começa a viagem
+        Favoritos.destinoDe(i ?: return)?.let { c ->
+            i.action = null
+            prefs.salvarDestino(c); prefs.adicionarRecente(c)
+            NavBus.aba.value = Aba.VIAGEM
+            val perm = lerPermissoes(this)
+            if (TripBus.state.value.ativa) ErroBus.msg.value = "Já tem uma viagem em andamento"
+            else if (perm.local && perm.notif) { TrackingService.iniciar(this); Partida.mostrar(this, c.rotulo) }
+            else ErroBus.msg.value = "Libere a localização e as notificações pra começar"
+            versao++
+            return
+        }
+        val u = i.data ?: return
         if (u.scheme != "acordaai") return
         if (u.host == "convite") { u.getQueryParameter("r")?.let { tratarLinkConvite(this, it) }; i.data = null; return }
         val d = u.getQueryParameter("d") ?: return
@@ -501,6 +513,10 @@ fun AbaViagem(prefs: Prefs, versao: Int, acoes: Acoes, irPara: (Aba) -> Unit) {
         )
     }
 
+    var escolherMapa by remember { mutableStateOf(false) }
+    var salvarFav by remember { mutableStateOf<Cidade?>(null) }
+    if (escolherMapa) EscolherNoMapa(destino, { escolherMapa = false }) { c -> destino = c; prefs.salvarDestino(c); escolherMapa = false }
+    salvarFav?.let { c -> DialogoFavorito(c) { salvarFav = null } }
     Bloco("Pra onde você vai?", Icons.Filled.Search) {
         val d = destino
         if (d != null) {
@@ -515,15 +531,18 @@ fun AbaViagem(prefs: Prefs, versao: Int, acoes: Acoes, irPara: (Aba) -> Unit) {
                 Icon(Icons.Filled.LocationOn, null, tint = Sol, modifier = Modifier.size(26.dp))
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(d.nome, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text(Cidades.nomesUf[d.uf] ?: d.uf, color = TextoSuave, fontSize = 13.sp)
+                    val ponto = d.nome.contains(" · ")
+                    Text(d.nome.substringBefore(" · "), color = Color.White, fontSize = if (ponto) 17.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                    Text(if (ponto) d.nome.substringAfter(" · ") + " - " + d.uf else (Cidades.nomesUf[d.uf] ?: d.uf), color = TextoSuave, fontSize = 13.sp)
                 }
+                Text("⭐", fontSize = 20.sp, modifier = Modifier.clip(CircleShape).clickable { salvarFav = d }.padding(6.dp))
                 Icon(
                     Icons.Filled.Close, "Trocar destino", tint = Color.White,
                     modifier = Modifier.clip(CircleShape).clickable { destino = null; prefs.salvarDestino(null) }.padding(6.dp)
                 )
             }
         } else {
+            LinhaFavoritos { c -> destino = c; prefs.salvarDestino(c) }
             OutlinedTextField(
                 value = busca,
                 onValueChange = { busca = it },
@@ -555,6 +574,18 @@ fun AbaViagem(prefs: Prefs, versao: Int, acoes: Acoes, irPara: (Aba) -> Unit) {
             }
             if (busca.length >= 2 && resultados.isEmpty()) {
                 Text("Nenhuma cidade encontrada.", color = TextoSuave, fontSize = 13.sp)
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.05f))
+                    .clickable { escolherMapa = true }.padding(horizontal = 12.dp, vertical = 11.dp)
+            ) {
+                Text("🗺️", fontSize = 18.sp); Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Escolher um ponto no mapa", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("Bairro, rua, rodoviária, a casa de alguém…", color = TextoSuave, fontSize = 12.sp)
+                }
+                Text("›", color = Sol, fontSize = 22.sp)
             }
             if (busca.isEmpty() && recentes.isNotEmpty()) {
                 Text("Recentes", color = TextoSuave, fontSize = 13.sp)

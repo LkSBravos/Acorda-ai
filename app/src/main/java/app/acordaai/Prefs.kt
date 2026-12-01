@@ -51,7 +51,7 @@ class Prefs(ctx: Context) {
 
     fun adicionarRecente(c: Cidade) {
         val lista = (listOf(c) + recentes().filter { it.rotulo != c.rotulo }).take(5)
-        sp.edit().putString("recentes", lista.joinToString(";;") { "${it.nome}|${it.uf}|${it.lat}|${it.lon}" }).apply()
+        sp.edit().putString("recentes", lista.joinToString(";;") { "${it.nome.replace("|", " ").replace(";;", ";")}|${it.uf}|${it.lat}|${it.lon}" }).apply()
     }
 
     fun salvarDestino(c: Cidade?) {

@@ -525,6 +525,7 @@ class TrackingService : Service(), LocationListener {
     private fun atualizarNotifViagem() {
         if (!rodando) return
         try { nm.notify(N_VIAGEM, notifViagem()) } catch (_: SecurityException) {}
+        Widget.atualizar(this, forcar = false)
     }
 
     // ---------- Fim ----------
@@ -541,6 +542,7 @@ class TrackingService : Service(), LocationListener {
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
         TripBus.state.value = TripState()
+        Widget.atualizar(this)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
