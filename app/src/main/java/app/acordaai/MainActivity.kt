@@ -289,6 +289,11 @@ fun TelaPrincipal(prefs: Prefs, versao: Int, acoes: Acoes) {
     LaunchedEffect(trip.ativa) { if (trip.ativa) { aba = Aba.VIAGEM; aberto = null } }
     val pedido by NavBus.aba.collectAsState()
     LaunchedEffect(pedido) { pedido?.let { aba = it; aberto = null; NavBus.aba.value = null } }
+    val ctxInicio = LocalContext.current
+    var checouInicio by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!checouInicio) { checouInicio = true; BoasVindas.telaInicial(ctxInicio, trip.ativa)?.let { aberto = it } }
+    }
     val pedidoTela by NavBus.tela.collectAsState()
     LaunchedEffect(pedidoTela) { pedidoTela?.let { aberto = it; NavBus.tela.value = null } }
     val msg by ErroBus.msg.collectAsState()
@@ -307,6 +312,8 @@ fun TelaPrincipal(prefs: Prefs, versao: Int, acoes: Acoes) {
                     }
                     a.startsWith("jogo:") -> TelaJogo(Jogo.valueOf(a.removePrefix("jogo:"))) { aberto = null }
                     a == "tela:plus" -> TelaPlus { aberto = null }
+                    a == "tela:tutorial" -> TelaTutorial { aberto = null }
+                    a == "tela:promo" -> TelaPromoPlus { aberto = null }
                     a == "tela:passaporte" -> TelaPassaporte { aberto = null }
                     a == "tela:estante" -> TelaEstante { aberto = null }
                     a == "tela:estatisticas" -> TelaEstatisticas { aberto = null }
@@ -867,6 +874,16 @@ fun AbaAjustes(prefs: Prefs, versao: Int, acoes: Acoes) {
         ItemPermissao("GPS ligado", perm.gpsLigado, acoes.abrirGps)
         ItemPermissao("Alarme em tela cheia", perm.telaCheia, acoes.abrirTelaCheia)
         ItemPermissao("Não economizar bateria no app", perm.bateria, acoes.abrirBateria)
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Cartao.copy(alpha = 0.9f))
+            .clickable { NavBus.tela.value = "tela:tutorial" }.padding(16.dp)
+    ) {
+        Text("🎬", fontSize = 20.sp); Spacer(Modifier.width(10.dp))
+        Text("Ver o tutorial de novo", color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        Text("›", color = Sol, fontSize = 22.sp)
     }
 
     Bloco("Sobre", Icons.Filled.Settings) {

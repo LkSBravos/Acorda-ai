@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -97,42 +98,72 @@ fun TelaEstante(fechar: () -> Unit) {
             }
         }
 
-        val porPrateleira = 9
+        // estante grande: arraste pros lados e use dois dedos pra aproximar
+        val porPrateleira = 12
         val prateleiras = maxOf(3, (livros.size + porPrateleira - 1) / porPrateleira)
+        val dens = androidx.compose.ui.platform.LocalDensity.current.density
+        val slot = 38f * dens
+        val largCont = 40f * dens + porPrateleira * slot
+        val altCont = 16f * dens + prateleiras * 150f * dens
+        var zoom by remember { mutableStateOf(1f) }
+        var desloc by remember { mutableStateOf(Offset.Zero) }
         BoxWithConstraints(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+            Modifier.fillMaxWidth().height(440.dp).clip(RoundedCornerShape(24.dp))
                 .background(Brush.verticalGradient(listOf(e.fundo, androidx.compose.ui.graphics.lerp(e.fundo, Color.Black, 0.3f))))
         ) {
-            val alturaPrat = 150.dp
+            val vw = constraints.maxWidth.toFloat(); val vh = constraints.maxHeight.toFloat()
+            val zMin = minOf(1f, vw / largCont, vh / altCont)
+            fun limitar(o: Offset, z: Float): Offset {
+                val cw = largCont * z; val ch = altCont * z
+                val x = if (cw <= vw) (vw - cw) / 2 else o.x.coerceIn(vw - cw, 0f)
+                val y = if (ch <= vh) (vh - ch) / 2 else o.y.coerceIn(vh - ch, 0f)
+                return Offset(x, y)
+            }
             Canvas(
-                Modifier.fillMaxWidth().height(alturaPrat * prateleiras + 16.dp)
-                    .pointerInput(livros) {
+                Modifier.fillMaxSize()
+                    .pointerInput(livros, vw) {
+                        androidx.compose.foundation.gestures.detectTransformGestures { centro, pan, z, _ ->
+                            val novoZoom = (zoom * z).coerceIn(zMin, 3f)
+                            val f = novoZoom / zoom
+                            desloc = limitar((desloc - centro) * f + centro + pan, novoZoom)
+                            zoom = novoZoom
+                        }
+                    }
+                    .pointerInput(livros, zoom, desloc) {
                         detectTapGestures { toque ->
-                            val d = density
-                            val lw = (size.width - 40 * d) / porPrateleira
-                            val prat = ((toque.y - 8 * d) / (150 * d)).toInt()
-                            val col = ((toque.x - 20 * d) / lw).toInt()
-                            livros.getOrNull(prat * porPrateleira + col)?.let { detalhe = it }
+                            val p = (toque - desloc) / zoom
+                            val prat = ((p.y - 8 * dens) / (150 * dens)).toInt()
+                            val col = ((p.x - 20 * dens) / slot).toInt()
+                            if (col in 0 until porPrateleira && prat >= 0) livros.getOrNull(prat * porPrateleira + col)?.let { detalhe = it }
                         }
                     }
             ) {
-                val d = density
-                val lw = (size.width - 40 * d) / porPrateleira
-                for (p in 0 until prateleiras) {
-                    val base = 8 * d + (p + 1) * 150 * d - 18 * d
-                    if (usarLuz) drawOval(
-                        Brush.radialGradient(listOf(Color(0xFFFFD27A).copy(alpha = 0.22f), Color.Transparent), center = Offset(size.width / 2, base - 70 * d), radius = size.width * 0.5f),
-                        Offset(0f, base - 140 * d), Size(size.width, 160 * d)
-                    )
-                    livros.drop(p * porPrateleira).take(porPrateleira).forEachIndexed { i, l -> lombada(l, 20 * d + i * lw, base, lw, d) }
-                    if (usarPlantas) {
-                        val qtd = livros.drop(p * porPrateleira).take(porPrateleira).size
-                        if (qtd < porPrateleira - 1) planta(20 * d + (porPrateleira - 1) * lw + lw * 0.1f, base, d, p)
+                val o = limitar(desloc, zoom)
+                withTransform({ translate(o.x, o.y); scale(zoom, zoom, Offset.Zero) }) {
+                    val d = dens
+                    // fundo de madeira da estante e laterais
+                    drawRoundRect(androidx.compose.ui.graphics.lerp(e.sombra, Color.Black, 0.55f), Offset(0f, 0f), Size(largCont, altCont), CornerRadius(14 * d))
+                    drawRect(e.madeira, Offset(0f, 0f), Size(10 * d, altCont)); drawRect(e.madeira, Offset(largCont - 10 * d, 0f), Size(10 * d, altCont))
+                    drawRect(e.madeira, Offset(0f, 0f), Size(largCont, 8 * d))
+                    for (p in 0 until prateleiras) {
+                        val base = 8 * d + (p + 1) * 150 * d - 18 * d
+                        if (usarLuz) drawOval(
+                            Brush.radialGradient(listOf(Color(0xFFFFD27A).copy(alpha = 0.22f), Color.Transparent), center = Offset(largCont / 2, base - 70 * d), radius = largCont * 0.5f),
+                            Offset(0f, base - 140 * d), Size(largCont, 160 * d)
+                        )
+                        val daPrat = livros.drop(p * porPrateleira).take(porPrateleira)
+                        daPrat.forEachIndexed { i, l -> lombada(l, 20 * d + i * slot, base, slot, d) }
+                        if (usarPlantas && daPrat.size < porPrateleira - 1) planta(20 * d + (porPrateleira - 1) * slot + slot * 0.1f, base, d, p)
+                        drawRoundRect(e.madeira, Offset(8 * d, base), Size(largCont - 16 * d, 12 * d), CornerRadius(3 * d))
+                        drawRect(e.sombra, Offset(14 * d, base + 12 * d), Size(largCont - 28 * d, 5 * d))
                     }
-                    drawRoundRect(e.madeira, Offset(8 * d, base), Size(size.width - 16 * d, 12 * d), CornerRadius(3 * d))
-                    drawRect(e.sombra, Offset(14 * d, base + 12 * d), Size(size.width - 28 * d, 5 * d))
                 }
             }
+            Text(
+                "Arraste pros lados · dois dedos pra aproximar", color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)
+                    .clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 10.dp, vertical = 4.dp)
+            )
         }
         if (livros.isEmpty()) {
             Text(

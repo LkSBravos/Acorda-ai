@@ -157,6 +157,21 @@ fun AbaLeitura(abrirLivro: (String) -> Unit, adicionarLivro: () -> Unit) {
     Chips(listOf("Meus livros" to (secao == 0), "Grupo de leitura" to (secao == 1))) { secao = it }
 
     if (secao == 0) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                .background(Brush.horizontalGradient(listOf(Color(0xFFB07A45).copy(alpha = 0.35f), Cartao)))
+                .clickable { NavBus.tela.value = "tela:estante" }.padding(14.dp)
+        ) {
+            Text("📚", fontSize = 26.sp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Ver minha estante", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(remember(v) { Biblioteca.livros(ctx).count { it.terminado > 0 } }.let { if (it == 0) "Seus livros terminados moram aqui" else "$it ${if (it == 1) "livro lido" else "livros lidos"}" },
+                    color = TextoSuave, fontSize = 12.5.sp)
+            }
+            Text("›", color = Sol, fontSize = 24.sp)
+        }
         if (livros.isEmpty()) {
             Bloco(null) {
                 IlustracaoLivros(Modifier.fillMaxWidth().height(120.dp))
