@@ -173,6 +173,41 @@ object Backup {
         } != null
     } catch (_: Exception) { false }
 
+    // ---------- backup automático (Downloads/Acorda Aí), uma vez por semana ----------
+    private fun spB(ctx: Context) = ctx.applicationContext.getSharedPreferences("backup", Context.MODE_PRIVATE)
+    val autoDisponivel get() = android.os.Build.VERSION.SDK_INT >= 29
+    fun autoLigado(ctx: Context) = spB(ctx).getBoolean("auto", true)
+    fun setAuto(ctx: Context, v: Boolean) = spB(ctx).edit().putBoolean("auto", v).apply()
+    fun ultimoAuto(ctx: Context) = spB(ctx).getLong("quando", 0L)
+
+    /** Chamado ao abrir o app: salva sozinho se passou uma semana. */
+    fun autoSeHora(ctx: Context) {
+        if (!autoDisponivel || !autoLigado(ctx)) return
+        val agora = System.currentTimeMillis(); val ult = ultimoAuto(ctx)
+        if (ult == 0L) { spB(ctx).edit().putLong("quando", agora - 6 * 86_400_000L).apply(); return } // primeiro, depois de 1 dia de uso
+        if (agora - ult < 7 * 86_400_000L) return
+        salvarAuto(ctx)
+    }
+
+    fun salvarAuto(ctx: Context): Boolean {
+        if (!autoDisponivel) return false
+        return try {
+            val cr = ctx.contentResolver
+            spB(ctx).getString("uri", null)?.let { try { cr.delete(Uri.parse(it), null, null) } catch (_: Exception) {} }
+            val v = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "acorda-ai-backup.zip")
+                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/zip")
+                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/Acorda Aí")
+                put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val uri = cr.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: return false
+            spB(ctx).edit().putString("uri", uri.toString()).putLong("quando", System.currentTimeMillis()).commit()
+            val ok = salvar(ctx, uri)
+            v.clear(); v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0); cr.update(uri, v, null, null)
+            ok
+        } catch (_: Exception) { false }
+    }
+
     /** Restaura e reinicia o app. Devolve false se o arquivo não for um backup do Acorda Aí. */
     fun restaurar(ctx: Context, origem: Uri): Boolean {
         val temp = File(ctx.cacheDir, "restaurar").apply { deleteRecursively(); mkdirs() }
@@ -223,6 +258,13 @@ fun BlocoBackup() {
                 shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f)) { Text("Salvar backup", fontWeight = FontWeight.Bold) }
             OutlinedButton(onClick = { abrir.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.weight(1f)) { Text("Restaurar", color = Color.White) }
+        }
+        if (Backup.autoDisponivel) {
+            var auto by remember { mutableStateOf(Backup.autoLigado(ctx)) }
+            val ult = remember { Backup.ultimoAuto(ctx) }
+            LinhaSwitch("Backup automático toda semana", "Fica em Downloads › Acorda Aí" + (if (ult > 0 && ult < System.currentTimeMillis() - 3_600_000L) " · último em " + java.text.SimpleDateFormat("dd/MM", java.util.Locale("pt", "BR")).format(java.util.Date(ult)) else ""), auto) {
+                auto = it; Backup.setAuto(ctx, it); if (it) Thread { Backup.salvarAuto(ctx) }.start()
+            }
         }
         Text("Os arquivos dos livros (PDF/EPUB) não vão no backup: no celular novo é só adicioná-los de novo.", color = TextoSuave, fontSize = 12.sp, lineHeight = 16.sp)
     }

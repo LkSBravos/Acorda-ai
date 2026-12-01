@@ -84,7 +84,7 @@ object BoasVindas {
 // ======================= animações reaproveitáveis =======================
 
 @Composable
-private fun tempoLoop(ms: Int): Float {
+internal fun tempoLoop(ms: Int): Float {
     val t = rememberInfiniteTransition(label = "loop")
     val v by t.animateFloat(0f, 1f, infiniteRepeatable(tween(ms, easing = LinearEasing), RepeatMode.Restart), label = "v")
     return v
@@ -286,13 +286,18 @@ fun TelaTutorial(fechar: () -> Unit) {
         Pagina("Durma na viagem.\nA gente te acorda.", "Escolha a cidade de destino e pode dormir. O Acorda Aí acompanha o GPS e toca o alarme antes de você chegar, mesmo com a tela bloqueada.") { AnimAlarme(it) },
         Pagina("Do seu jeito", "Acorde pelo tempo que falta (5 a 30 min) ou pela distância. Escolha qualquer som, inclusive suas músicas, e deixe tocar só no fone pra não incomodar ninguém.") { AnimRelogio(it) },
         Pagina("Sempre sabendo onde está", "Acordou no susto? Uma notificação mostra a cidade por onde você está passando e quanto falta. Se o GPS perder sinal, o app estima a chegada.") { AnimNotificacoes(it) },
+        Pagina("Boa viagem, com mapa", "Ao partir, o trem sai da estação te desejando boa viagem. Durante o caminho, um mapa mostra onde você está, o trajeto feito e o destino. E um toque avisa no WhatsApp quem vai te buscar.") { AnimMapa(it) },
         Pagina("Leia no caminho", "Adicione PDF, EPUB ou leia um livro de papel com o cronômetro. Meta diária, sequência de dias, grupo de leitura com amigos e uma estante pros livros que você terminar.") { AnimLivro(it) },
+        Pagina("Uma estante do seu jeito", "Os livros que você termina vão pra estante. Arraste tudo pra onde quiser e decore com flores coloridas, samambaias, luzinhas e um gatinho com roupinhas.") { AnimGatoEstante(it) },
         Pagina("Jogos pra passar o tempo", "Paciência, 21, Capivara Corre, Coruja Voa, Cobrinha, Campo Minado e mais. Tudo funciona sem internet.") { AnimJogos(it) },
-        Pagina("✦ Acorda Aí Plus", "Passaporte com o mapa das cidades por onde você passou, estante decorada, sons pra ler, céus exclusivos, despertar suave e jogos extras. Pagamento único pelo Pix.") { AnimPassaporte(it) },
+        Pagina("✦ Acorda Aí Plus", "Passaporte das cidades, gatinho com roupinhas e todas as decorações, aviso automático no WhatsApp, sons pra ler, céus exclusivos e jogos extras. Pagamento único pelo Pix. E chamando 3 amigos você ganha uma semana grátis.") { AnimPassaporte(it) },
     )
     val estado = rememberPagerState(pageCount = { paginas.size })
     val escopo = rememberCoroutineScope()
     fun concluir() { BoasVindas.marcarTutorial(ctx); fechar() }
+    val restaurar = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) { BoasVindas.marcarTutorial(ctx); if (!Backup.restaurar(ctx, uri)) ErroBus.msg.value = "Esse arquivo não é um backup do Acorda Aí" }
+    }
     BackHandler { if (estado.currentPage > 0) escopo.launch { estado.animateScrollToPage(estado.currentPage - 1) } else concluir() }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 14.dp)) {
@@ -326,6 +331,8 @@ fun TelaTutorial(fechar: () -> Unit) {
             shape = RoundedCornerShape(20.dp), colors = ButtonDefaults.buttonColors(containerColor = Sol, contentColor = Noite),
             modifier = Modifier.fillMaxWidth().height(58.dp)
         ) { Text(if (ultima) "Começar" else "Próximo", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold) }
+        if (ultima) Text("Já usava o Acorda Aí? Restaurar backup", color = TextoSuave, fontSize = 13.sp, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().clickable { restaurar.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }.padding(top = 8.dp))
         if (ultima) Text("Conhecer o Plus", color = Sol, fontSize = 14.sp, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().clickable { BoasVindas.marcarTutorial(ctx); NavBus.tela.value = "tela:plus" }.padding(12.dp))
     }
@@ -338,7 +345,8 @@ fun TelaTutorial(fechar: () -> Unit) {
 fun TelaPromoPlus(fechar: () -> Unit) {
     val destaques = listOf(
         Pagina("Seu passaporte de viagens", "Cada cidade vira um carimbo e o mapa do Brasil vai se acendendo.") { AnimPassaporte(it) },
-        Pagina("Uma estante só sua", "Seus livros terminados numa estante de verdade, com madeira, plantas e luz quente.") { AnimEstanteCaindo(it) },
+        Pagina("Uma estante só sua", "Gatinho com 7 pelagens e 10 roupinhas, flores de todas as cores, samambaias penduradas, luzinhas e fundos. Arrume do seu jeito.") { AnimGatoEstante(it) },
+        Pagina("Avise quem te espera", "Na hora certa, o app lembra de mandar no WhatsApp: \"tô chegando, faltam 20 min\". Ninguém fica esperando à toa.") { AnimMapa(it) },
         Pagina("Céus e sons exclusivos", "Aurora, chuva de meteoros, praia e cerrado. Chuva, trem e lareira enquanto você lê.") { AnimChuvaEAurora(it) },
         Pagina("Acorde com calma", "Despertar suave que sobe aos poucos e toques exclusivos de passarinhos, sino e marimba.") { AnimRelogio(it) },
         Pagina("Mais jogos e fases", "Fases extras, Paciência tirando 3 e visuais especiais: capivara de chapéu, carta dourada.") { AnimJogos(it) },

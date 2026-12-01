@@ -68,7 +68,7 @@ object CeuBus {
         Thread {
             try {
                 val url = URL(
-                    "https://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f&current=precipitation,weather_code"
+                    "https://api.open-meteo.com/v1/forecast?latitude=%.1f&longitude=%.1f&current=precipitation,weather_code"
                         .format(java.util.Locale.US, loc.latitude, loc.longitude)
                 )
                 val c = url.openConnection() as HttpURLConnection

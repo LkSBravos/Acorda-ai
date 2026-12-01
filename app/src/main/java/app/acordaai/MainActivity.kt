@@ -216,6 +216,7 @@ class MainActivity : ComponentActivity() {
         CeuBus.atualizarClima(this)
         PixPendente.conferir(this)
         kotlinx.coroutines.MainScope().launch { Convite.atualizarDeVezEmQuando(this@MainActivity) }
+        Thread { Backup.autoSeHora(applicationContext) }.start()
         versao++
     }
 

@@ -153,7 +153,7 @@ fun TremPartindo(destino: String, terminar: () -> Unit) {
         Canvas(Modifier.fillMaxSize()) {
             val esc = size.width / LARG_MUNDO
             val h = size.height / esc
-            withTransform({ scale(esc, esc, Offset.Zero) }) { cena(LARG_MUNDO, h, t) }
+            withTransform({ scale(esc, esc, Offset.Zero) }) { cenaTrem(LARG_MUNDO, h, t) }
         }
         val a = (min(1f, maxOf(0f, (t - 1.5f) / 0.9f)) * (if (t > TOTAL - 0.6f) maxOf(0f, (TOTAL - t) / 0.6f) else 1f))
         Column(
@@ -176,7 +176,7 @@ private fun DrawScope.elipse(cx: Float, cy: Float, rx: Float, ry: Float, c: Colo
 private fun DrawScope.brilho(cx: Float, cy: Float, r: Float, c: Color, a: Float) =
     drawCircle(Brush.radialGradient(listOf(c.copy(alpha = a), c.copy(alpha = 0f)), center = Offset(cx, cy), radius = r), r, Offset(cx, cy))
 
-private fun DrawScope.cena(W: Float, H: Float, t: Float) {
+fun DrawScope.cenaTrem(W: Float, H: Float, t: Float) {
     val chao = H * 0.52f
     // céu
     ret(0f, 0f, W, chao, Brush.verticalGradient(0f to Color(0xFF141A45), 0.55f to Color(0xFF3A2F6B), 0.85f to Color(0xFFC9715A), 1f to Color(0xFFF0A66A), startY = 0f, endY = chao))

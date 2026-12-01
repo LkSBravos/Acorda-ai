@@ -157,7 +157,9 @@ fun TelaPlus(fechar: () -> Unit) {
 
     val beneficios = listOf(
         "🗺️" to ("Passaporte de viagens" to "Cada cidade vira um carimbo e o mapa do Brasil vai se acendendo"),
-        "📚" to ("Estante sem limite" to "Quantos livros quiser, e a estante dos terminados com madeira, plantas e luz"),
+        "🐱" to ("Gatinho e todas as decorações" to "Gato com 7 pelagens e 10 roupinhas, flores de todas as cores, samambaias, luzinhas, fundos e madeiras"),
+        "💬" to ("Aviso automático no WhatsApp" to "Na hora certa, o app lembra de avisar quem vai te buscar que você está chegando"),
+        "📚" to ("Estante sem limite" to "Quantos livros quiser em andamento, sem o limite de 3"),
         "📊" to ("Estatísticas avançadas" to "Calendário de leitura, horário favorito, ritmo de páginas por hora"),
         "🏆" to ("Desafio do ano e conquistas" to "Meta de livros no ano e selos pra colecionar"),
         "🌧️" to ("Sons pra ler" to "Chuva, trem nos trilhos, lareira e café enquanto o tempo conta"),
