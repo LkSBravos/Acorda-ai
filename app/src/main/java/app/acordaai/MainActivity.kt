@@ -321,6 +321,7 @@ fun TelaPrincipal(prefs: Prefs, versao: Int, acoes: Acoes) {
                 }
             }
         } else {
+            AvisoAtualizacao()
             Scaffold(
                 containerColor = Color.Transparent,
                 bottomBar = {
@@ -573,6 +574,7 @@ fun AbaViagem(prefs: Prefs, versao: Int, acoes: Acoes, irPara: (Aba) -> Unit) {
         Text("Alterar", color = Sol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     }
 
+    FaixaAtualizacao()
     CartaoPassaporte { NavBus.tela.value = "tela:passaporte" }
 
     val faltando = !perm.local || !perm.notif || !perm.telaCheia || !perm.bateria || !perm.gpsLigado
@@ -593,11 +595,17 @@ fun AbaViagem(prefs: Prefs, versao: Int, acoes: Acoes, irPara: (Aba) -> Unit) {
         }
     }
 
+    var avisoBateria by remember { mutableStateOf(false) }
+    val iniciarJa = { destino?.let { prefs.adicionarRecente(it); acoes.iniciar() }; Unit }
+    if (avisoBateria) DialogoBateria(perm.bateria, acoes.abrirBateria, { avisoBateria = false; iniciarJa() }) { avisoBateria = false }
     Button(
         onClick = {
             val d = destino
             if (!perm.local || !perm.notif) acoes.pedirLocalENotif()
-            else if (d != null) { prefs.adicionarRecente(d); acoes.iniciar() }
+            else if (d != null) {
+                if (!perm.bateria || (Marca.passos() != null && !Marca.conferido(ctx))) avisoBateria = true
+                else iniciarJa()
+            }
         },
         enabled = destino != null,
         shape = RoundedCornerShape(22.dp),
@@ -810,6 +818,7 @@ fun AbaAjustes(prefs: Prefs, versao: Int, acoes: Acoes) {
     }
 
     TituloAba("Ajustes", "Avisos, permissões e sobre o app")
+    FaixaAtualizacao()
 
     val plus = plusAtivo()
     if (plus) {
@@ -875,6 +884,7 @@ fun AbaAjustes(prefs: Prefs, versao: Int, acoes: Acoes) {
         ItemPermissao("Alarme em tela cheia", perm.telaCheia, acoes.abrirTelaCheia)
         ItemPermissao("Não economizar bateria no app", perm.bateria, acoes.abrirBateria)
     }
+    BlocoMarca()
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
