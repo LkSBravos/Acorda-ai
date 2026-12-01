@@ -8,7 +8,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:autoStart="true"
-        android:flipInterval="150">
+        android:flipInterval="90">
         <ImageView android:id="@+id/w_q0" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
         <ImageView android:id="@+id/w_q1" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
         <ImageView android:id="@+id/w_q2" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
@@ -17,5 +17,18 @@
         <ImageView android:id="@+id/w_q5" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
         <ImageView android:id="@+id/w_q6" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
         <ImageView android:id="@+id/w_q7" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+        <ImageView android:id="@+id/w_q8" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+        <ImageView android:id="@+id/w_q9" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+        <ImageView android:id="@+id/w_q10" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+        <ImageView android:id="@+id/w_q11" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+        <ImageView android:id="@+id/w_q12" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+        <ImageView android:id="@+id/w_q13" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+        <ImageView android:id="@+id/w_q14" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+        <ImageView android:id="@+id/w_q15" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
     </ViewFlipper>
+    <ImageView
+        android:id="@+id/w_txt"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY" />
 </FrameLayout>

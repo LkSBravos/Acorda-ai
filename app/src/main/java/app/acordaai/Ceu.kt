@@ -79,7 +79,11 @@ object CeuBus {
                 val codigo = atual.optInt("weather_code", 0)
                 val mm = atual.optDouble("precipitation", 0.0)
                 // códigos WMO: 51-67 garoa/chuva, 80-82 pancadas, 95-99 trovoada
-                chovendo.value = mm > 0.05 || codigo in 51..67 || codigo in 80..82 || codigo in 95..99
+                val chove = mm > 0.05 || codigo in 51..67 || codigo in 80..82 || codigo in 95..99
+                val mudou = chovendo.value != chove
+                chovendo.value = chove
+                CeuWidget.guardarChuva(ctx, chove)
+                if (mudou) Widget.atualizar(ctx)
             } catch (_: Exception) {
                 ultimaBusca = 0L // tenta de novo na próxima vez
             }

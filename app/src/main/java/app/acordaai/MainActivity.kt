@@ -230,6 +230,7 @@ class MainActivity : ComponentActivity() {
         PixPendente.conferir(this)
         kotlinx.coroutines.MainScope().launch { Convite.atualizarDeVezEmQuando(this@MainActivity) }
         Thread { Backup.autoSeHora(applicationContext) }.start()
+        if (!TripBus.state.value.ativa) Widget.atualizar(applicationContext)
         versao++
     }
 
@@ -913,6 +914,14 @@ fun AbaAjustes(prefs: Prefs, versao: Int, acoes: Acoes) {
         Chips(NOMES_TEMAS.map { (id, nome) -> nome to ((if (plus) temaCeu else "auto") == id) }) { i ->
             val id = NOMES_TEMAS[i].first
             if (id != "auto" && !plus) Plus.pedir() else { temaCeu = id; prefs.ceuTema = id }
+        }
+        var ceuW by remember { mutableStateOf(CeuWidget.tipoNoite(ctx)) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Céu do widget no entardecer e à noite", color = TextoSuave, fontSize = 13.sp); Spacer(Modifier.width(6.dp)); SeloPlus()
+        }
+        Chips(CEUS_WIDGET.map { (id, nome) -> nome to ((if (plus) ceuW else "meteoros") == id) }) { i ->
+            val id = CEUS_WIDGET[i].first
+            if (id != "meteoros" && !plus) Plus.pedir() else { ceuW = id; CeuWidget.setTipoNoite(ctx, id); Widget.atualizar(ctx) }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Ícone do app", color = TextoSuave, fontSize = 13.sp); Spacer(Modifier.width(6.dp)); SeloPlus()

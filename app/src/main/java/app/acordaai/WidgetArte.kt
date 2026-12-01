@@ -77,36 +77,37 @@ object WidgetArte {
         drawLine(x + 36 + cos(ang) * 4, base - 7 + sin(ang) * 4, x + 54 + cos(ang) * 4, base - 7 + sin(ang) * 4, p)
     }
 
-    private fun novo(wDp: Float, hDp: Float, escala: Float): Pair<Bitmap, Canvas> {
+    private fun novo(wDp: Float, hDp: Float, escala: Float, transparente: Boolean = false): Pair<Bitmap, Canvas> {
         val b = Bitmap.createBitmap((wDp * escala).toInt().coerceAtLeast(1), (hDp * escala).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
         val c = Canvas(b); c.scale(escala, escala)
-        // cantos arredondados
-        val r = 22f; c.clipPath(Path().apply { addRoundRect(RectF(0f, 0f, wDp, hDp), r, r, Path.Direction.CW) })
+        if (!transparente) c.clipPath(Path().apply { addRoundRect(RectF(0f, 0f, wDp, hDp), 22f, 22f, Path.Direction.CW) })
         return b to c
     }
 
-    /** Um quadro (0..7) da cena do trem com os dados da viagem. */
-    fun viagem(ctx: Context, W: Float, H: Float, escala: Float, f: Int, destino: String, km: String, eta: String, cidade: String): Bitmap {
+    /** Um quadro da cena do trem (só a paisagem; o texto vai por cima, em outra camada). [f] de 0 a [n]-1. */
+    fun cenaViagem(W: Float, H: Float, escala: Float, f: Int, n: Int, per: String, chuva: Boolean, tipo: String): Bitmap {
         val (b, c) = novo(W, H, escala)
-        val u = f / 8f
-        c.ceu(W, H, 0f to 0xFF121845, 0.55f to 0xFF2E2563, 0.8f to 0xFF8A4A6E, 1f to 0xFFE08A5A)
-        for (i in 0 until 26) { c.bola(((i * 89) % W.toInt().coerceAtLeast(1)).toFloat(), ((i * 37) % (H * 0.5f).toInt().coerceAtLeast(1)).toFloat(), if (i % 3 != 0) 0.7f else 1.2f, Color.argb((255 * (0.2f + ((i * 13) % 10) / 22f)).toInt(), 255, 255, 255)) }
+        val u = f / n.toFloat()
         val chao = H * 0.82f
-        c.morros(W, chao - 6, 16f, cor(0xFF2B2350), u * 24, 60f)
-        c.morros(W, chao - 2, 9f, cor(0xFF211A3F), u * 48, 34f)
-        c.retang(0f, chao, W, H - chao, cor(0xFF16122C))
+        CeuWidget.desenhar(c, W, H, chao, per, chuva, tipo, u)
+        val P = CeuWidget.paleta(per, chuva)
+        c.morros(W, chao - 6, 16f, P.m1, 0f, 60f)
+        c.morros(W, chao - 2, 9f, P.m2, 40f, 34f)
+        c.retang(0f, chao, W, H - chao, P.chao)
+        val dia = per == "dia" && !chuva
+        val poste = if (dia) cor(0xFF3A3328) else cor(0xFF0F0C22)
         val esp = 70f
         var k = -1
         val fio = Path()
         while (k < W / esp + 2) {
             val px = k * esp - u * esp
-            c.retang(px, chao - 30, 2.5f, 30f, cor(0xFF0F0C22)); c.retang(px - 5, chao - 28, 12f, 2f, cor(0xFF0F0C22))
+            c.retang(px, chao - 30, 2.5f, 30f, poste); c.retang(px - 5, chao - 28, 12f, 2f, poste)
             fio.moveTo(px, chao - 27); fio.quadTo(px + esp / 2, chao - 21, px + esp, chao - 27)
             k++
         }
-        p.style = Paint.Style.STROKE; p.strokeWidth = 0.8f; p.color = 0xE60F0C22.toInt(); c.drawPath(fio, p); p.style = Paint.Style.FILL
+        p.style = Paint.Style.STROKE; p.strokeWidth = 0.8f; p.color = poste; c.drawPath(fio, p); p.style = Paint.Style.FILL
         c.retang(0f, chao + 1, W, 2f, cor(0xFF8B8FA8))
-        var x = -10f - (u * 48f) % 12f
+        var x = -12f - (u * 48f) % 12f
         while (x < W) { c.retang(x, chao + 3, 8f, 3f, cor(0xFF3A2B25)); x += 12f }
         val tx = W - 122f; val base = chao + 1
         for (j in 0 until 6) {
@@ -117,32 +118,64 @@ object WidgetArte {
             c.drawCircle(sx, sy, r, p); p.shader = null
         }
         c.trem(tx, base, u * PI.toFloat() * 2)
-        val pad = 16f; val maxW = W - 2 * pad
-        c.texto(ctx, "Indo para $destino", pad, 24f, 12f, 0xBFFFF4DC.toInt(), maxW = maxW)
-        c.texto(ctx, km, pad, 60f, 32f, cor(0xFFFFB547), maxW = maxW)
-        c.texto(ctx, eta, pad, 81f, 14f, cor(0xFFFFF4DC), maxW = W - 140f)
-        if (cidade.isNotBlank()) c.texto(ctx, cidade, pad, 99f, 12f, 0xCCFFF4DC.toInt(), maxW = W - 140f)
+        if (chuva) CeuWidget.chuvaPorCima(c, W, H, u)
+        // escurece o topo pra dar leitura ao texto
+        p.shader = LinearGradient(0f, 0f, 0f, H * 0.62f, intArrayOf(0x73000000, 0x00000000), null, Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, W, H * 0.62f, p); p.shader = null
         return b
     }
 
-    /** Pôr do sol com dois botões (mesma geometria das áreas de toque do layout). */
-    fun parado(ctx: Context, W: Float, H: Float, escala: Float, b1: String, b2: String): Bitmap {
+    /** Camada de texto do widget em viagem (fundo transparente, nítida). */
+    fun textoViagem(ctx: Context, W: Float, H: Float, escala: Float, cidade: String, km: String, eta: String): Bitmap {
+        val (b, c) = novo(W, H, escala, transparente = true)
+        val pad = 16f; val maxW = W - 2 * pad
+        c.texto(ctx, "📍 " + cidade.ifBlank { "procurando a cidade…" }, pad, 26f, 14f, cor(0xFFFFF4DC), maxW = maxW)
+        c.texto(ctx, km, pad, 62f, 32f, cor(0xFFFFB547), maxW = maxW)
+        c.texto(ctx, eta, pad, 83f, 13f, 0xE6FFF4DC.toInt(), maxW = maxW)
+        return b
+    }
+
+    /** Um quadro da paisagem parada (céu do horário, lago e morros). */
+    fun cenaParado(W: Float, H: Float, escala: Float, f: Int, n: Int, per: String, chuva: Boolean, tipo: String): Bitmap {
         val (b, c) = novo(W, H, escala)
-        c.ceu(W, H, 0f to 0xFF2A2266, 0.35f to 0xFF7A3F7A, 0.62f to 0xFFE0705A, 0.8f to 0xFFFFB35A)
-        val hz = H * 0.62f; val sx = W * 0.68f
-        p.shader = RadialGradient(sx, hz, 120f, intArrayOf(0xE6FFDC96.toInt(), 0x59FFAA64, 0x00FFAA64), floatArrayOf(0f, 0.3f, 1f), Shader.TileMode.CLAMP)
-        c.drawRect(0f, 0f, W, H, p); p.shader = null
-        p.color = cor(0xFFFFD98A); c.drawArc(RectF(sx - 22, hz - 22, sx + 22, hz + 22), 180f, 180f, true, p)
-        c.morros(W, hz, 14f, cor(0xFF5A2F5E), 0f, 50f); c.morros(W, hz + 6, 8f, cor(0xFF3A1F48), 30f, 28f)
-        p.shader = vert(hz, H, 0f to 0xFF2A1A40, 1f to 0xFF120D26); c.drawRect(0f, hz + 8, W, H, p); p.shader = null
-        for (i in 0 until 6) c.retang(sx - 18 + i * 3, hz + 12 + i * 5, 36f - i * 6, 1.6f, Color.argb(((0.5f - i * 0.07f) * 255).toInt(), 255, 200, 130))
-        p.style = Paint.Style.STROKE; p.strokeWidth = 1.2f; p.color = 0xCC281432.toInt()
-        listOf(W * 0.55f to 26f, W * 0.6f to 34f, W * 0.58f to 18f).forEach { (bx, by) ->
-            c.drawPath(Path().apply { moveTo(bx - 4, by); quadTo(bx - 2, by - 3, bx, by); quadTo(bx + 2, by - 3, bx + 4, by) }, p)
+        val u = f / n.toFloat()
+        val hz = H * 0.62f
+        CeuWidget.desenhar(c, W, H, hz, per, chuva, tipo, u)
+        val P = CeuWidget.paleta(per, chuva)
+        c.morros(W, hz, 14f, P.m1, 0f, 50f); c.morros(W, hz + 6, 8f, P.m2, 30f, 28f)
+        p.shader = vertI(hz, H, P.agua, P.chao); c.drawRect(0f, hz + 8, W, H, p); p.shader = null
+        // reflexo do sol ou da lua na água
+        val (rx, cr) = when {
+            chuva -> 0f to 0
+            per == "entardecer" -> W * 0.68f to 0x00FFC882
+            per == "amanhecer" -> W * 0.22f to 0x00FFD2A0
+            per == "dia" -> W * 0.8f to 0x00FFFFFF
+            else -> W * 0.86f to 0x00F4EFE0
         }
-        p.style = Paint.Style.FILL
+        if (cr != 0) for (i in 0 until 6) {
+            val tremor = sin(u * 6.283f * 2 + i) * 2
+            c.retang(rx - 18 + i * 3 + tremor, hz + 12 + i * 5, 36f - i * 6, 1.6f, (((0.5f - i * 0.07f) * 255).toInt() shl 24) or cr)
+        }
+        if (!chuva && (per == "dia" || per == "entardecer" || per == "amanhecer")) {
+            p.style = Paint.Style.STROKE; p.strokeWidth = 1.2f; p.color = 0xCC281432.toInt()
+            val bat = sin(u * 6.283f * 4) * 1.5f
+            listOf(W * 0.55f to 26f, W * 0.6f to 34f, W * 0.58f to 18f).forEachIndexed { i, (bx0, by) ->
+                val bx = bx0 + u * 10 - 5
+                c.drawPath(Path().apply { moveTo(bx - 4, by + bat * (if (i % 2 == 0) 1 else -1)); quadTo(bx - 2, by - 3, bx, by); quadTo(bx + 2, by - 3, bx + 4, by + bat * (if (i % 2 == 0) 1 else -1)) }, p)
+            }
+            p.style = Paint.Style.FILL
+        }
+        if (chuva) CeuWidget.chuvaPorCima(c, W, H, u)
+        p.shader = LinearGradient(0f, 0f, 0f, H * 0.4f, intArrayOf(0x59000000, 0x00000000), null, Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, W, H * 0.4f, p); p.shader = null
+        return b
+    }
+
+    /** Título e botões do widget parado (mesma geometria das áreas de toque do layout). */
+    fun textoParado(ctx: Context, W: Float, H: Float, escala: Float, saudacao: String, b1: String, b2: String): Bitmap {
+        val (b, c) = novo(W, H, escala, transparente = true)
         c.texto(ctx, "Pra onde hoje?", 16f, 34f, 20f, cor(0xFFFFF4DC))
-        c.texto(ctx, "Acorda Aí", 16f, 52f, 11f, 0xB3FFF4DC.toInt())
+        c.texto(ctx, saudacao, 16f, 52f, 11f, 0xCCFFF4DC.toInt())
         val bh = 46f; val m = 10f; val gap = 8f; val bw = (W - 2 * m - gap) / 2; val by = H - m - bh
         listOf(b1 to m, b2 to m + bw + gap).forEachIndexed { i, (t, bx) ->
             c.arred(bx, by, bw, bh, 14f, if (i == 0) cor(0xFFFFB547) else 0xB80D0F2B.toInt())
@@ -151,4 +184,6 @@ object WidgetArte {
         }
         return b
     }
+
+    private fun vertI(y0: Float, y1: Float, a: Int, b: Int) = LinearGradient(0f, y0, 0f, y1, a, b, Shader.TileMode.CLAMP)
 }
