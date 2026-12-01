@@ -192,7 +192,9 @@ fun AnimLivro(modifier: Modifier) {
                     .clip(RoundedCornerShape(6.dp))
                     .background(if (ease < 0.5f) Brush.linearGradient(listOf(Color(0xFFFF9A52), Color(0xFFE0603A))) else Brush.linearGradient(listOf(Color(0xFFF6EFDF), Color(0xFFF6EFDF)))),
                 contentAlignment = Alignment.Center
-            ) { if (ease < 0.5f) Text("Seu livro", color = Color.White, fontWeight = FontWeight.Bold) }
+            ) {
+                if (ease < 0.5f) { TexturaCapa(Modifier.fillMaxSize()); Text("Seu livro", color = Color.White, fontWeight = FontWeight.Bold) }
+            }
         }
         Text(relogioLongo((t * 2700_000).toLong()), style = EstiloRelogio, fontSize = 22.sp, color = Color.White,
             modifier = Modifier.align(Alignment.BottomCenter))
@@ -238,17 +240,16 @@ fun AnimPassaporte(modifier: Modifier) {
 @Composable
 fun AnimEstanteCaindo(modifier: Modifier) {
     val t = tempoLoop(3600)
-    val cores = listOf(Color(0xFF7C8CFF), Color(0xFF5EE6A8), Sol, Color(0xFFEF5D7A), Color(0xFFB57CFF), Color(0xFF4FC3F7), SolForte)
+    val titulos = listOf("Dom Casmurro", "Iracema", "O Cortiço", "Senhora", "O Ateneu", "Lucíola", "Helena")
     Canvas(modifier) {
-        val d = density; val base = size.height * 0.78f; val lw = 26 * d; val x0 = size.width / 2 - cores.size * (lw + 5 * d) / 2
-        cores.forEachIndexed { i, c ->
-            val a = ((t * 1.6f * cores.size) - i).coerceIn(0f, 1f)
+        val d = density; val base = size.height * 0.72f; val lw = 30 * d; val x0 = size.width / 2 - titulos.size * lw / 2
+        drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF241A33), Color(0xFF3A2A4A))), Offset(size.width * 0.06f, base - 150 * d), Size(size.width * 0.88f, 150 * d), CornerRadius(10 * d), alpha = 0.7f)
+        tabua(size.width * 0.06f, base, size.width * 0.88f, Color(0xFFB07A45), Color(0xFF7A5230), d, 2)
+        titulos.forEachIndexed { i, tt ->
+            val a = ((t * 1.6f * titulos.size) - i).coerceIn(0f, 1f)
             val e = FastOutSlowInEasing.transform(a)
-            val alt = (80 + (i * 37) % 36) * d
-            drawRoundRect(c, Offset(x0 + i * (lw + 5 * d), base - alt - (1 - e) * 220 * d), Size(lw, alt), CornerRadius(3 * d), alpha = e)
+            if (e > 0f) androidx.compose.ui.graphics.drawscope.translate(top = -(1 - e) * 220 * d) { lombadaDe(tt, x0 + i * lw, base, lw, d, alpha = e) }
         }
-        drawRoundRect(Color(0xFFB07A45), Offset(size.width * 0.08f, base), Size(size.width * 0.84f, 12 * d), CornerRadius(3 * d))
-        drawRoundRect(Color(0xFF6B4A33), Offset(size.width * 0.18f, base + 12 * d), Size(size.width * 0.64f, 70 * d), CornerRadius(4 * d), alpha = 0.35f)
     }
 }
 

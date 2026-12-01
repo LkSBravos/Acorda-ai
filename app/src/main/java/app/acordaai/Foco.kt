@@ -301,6 +301,9 @@ private val CapaB = Color(0xFFE0603A)
 @Composable
 private fun PaginaDesenhada(modifier: Modifier) {
     Canvas(modifier) {
+        // sombra da costura (miolo) e espessura das folhas na borda
+        drawRect(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.22f), Color.Transparent), startX = 0f, endX = size.width * 0.18f), Offset.Zero, Size(size.width * 0.18f, size.height))
+        for (k in 0 until 5) drawLine(Color(0xFFD9CDB0), Offset(size.width - (1.5f + k * 1.6f) * density, 3f * density), Offset(size.width - (1.5f + k * 1.6f) * density, size.height - 3f * density), 0.6f * density)
         val m = size.width * 0.14f
         var y = size.height * 0.14f
         var i = 0
@@ -314,11 +317,13 @@ private fun PaginaDesenhada(modifier: Modifier) {
 
 @Composable
 private fun CapaDesenhada(titulo: String, modifier: Modifier) {
-    Box(modifier.background(Brush.linearGradient(listOf(CapaA, CapaB))).padding(12.dp)) {
-        Box(Modifier.align(Alignment.CenterStart).width(3.dp).fillMaxHeight(0.9f).background(Color.Black.copy(alpha = 0.12f)))
+    Box(modifier.background(Brush.linearGradient(listOf(CapaA, CapaB)))) {
+      TexturaCapa(Modifier.fillMaxSize())
+      Box(Modifier.fillMaxSize().padding(12.dp)) {
         Text(titulo, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 4,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.Center).padding(start = 6.dp), textAlign = TextAlign.Center)
         Box(Modifier.align(Alignment.BottomCenter).width(26.dp).height(2.dp).background(Color.White.copy(alpha = 0.7f)))
+      }
     }
 }
 
@@ -395,20 +400,14 @@ fun FechamentoLivro(titulo: String, segundos: Int, aoTerminar: () -> Unit) {
         val prateleiraY = maxHeight * 0.22f
         // estante minimalista
         Box(Modifier.graphicsLayer { alpha = estante.value; translationY = prateleiraY.toPx() }) {
-            Canvas(Modifier.width(240.dp).height(90.dp)) {
-                val base = size.height - 6.dp.toPx()
-                drawRoundRect(Color(0xFF3A4580), Offset(0f, base), Size(size.width, 6.dp.toPx()), CornerRadius(3.dp.toPx()))
-                val lombadas = listOf(0.62f to Color(0xFF7C8CFF), 0.78f to Color(0xFF5EE6A8), 0.70f to Color(0xFFE9E6FF),
-                    0f to Color.Transparent, 0.84f to Color(0xFF7C8CFF), 0.66f to Sol, 0.74f to Color(0xFFB57CFF))
-                var x = 18.dp.toPx()
-                lombadas.forEach { (alt, cor) ->
-                    val lw = 20.dp.toPx()
-                    if (alt > 0f) {
-                        val lh = (size.height - 8.dp.toPx()) * alt
-                        drawRoundRect(cor.copy(alpha = 0.85f), Offset(x, base - lh), Size(lw, lh), CornerRadius(3.dp.toPx()))
-                        drawRect(Color.White.copy(alpha = 0.3f), Offset(x + lw * 0.25f, base - lh * 0.8f), Size(lw * 0.5f, 2.dp.toPx()))
-                    }
-                    x += lw + 6.dp.toPx()
+            Canvas(Modifier.width(240.dp).height(140.dp)) {
+                val d = density
+                val base = size.height - 14 * d
+                // fundinho de madeira atrás
+                drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF241A33), Color(0xFF2E2140))), Offset(0f, 0f), Size(size.width, base), CornerRadius(8 * d), alpha = 0.6f)
+                tabua(0f, base, size.width, Color(0xFFB07A45), Color(0xFF7A5230), d, 5)
+                listOf("Dom Casmurro", "Iracema", "O Cortiço", "", "Senhora", "O Ateneu", "Lucíola").forEachIndexed { i, t ->
+                    if (t.isNotEmpty()) lombadaDe(t, 18 * d + i * 26 * d, base, 26 * d, d)
                 }
             }
         }
@@ -416,13 +415,13 @@ fun FechamentoLivro(titulo: String, segundos: Int, aoTerminar: () -> Unit) {
         val t = viagem.value
         Box(
             Modifier.width(w).height(h).graphicsLayer {
-                val alvoX = -120.dp.toPx() + 18.dp.toPx() + 3 * 26.dp.toPx() + 10.dp.toPx() // vão da estante
-                val alvoY = prateleiraY.toPx() + 39.dp.toPx() - (h.toPx() * 0.36f) / 2f
+                val alvoX = -11.dp.toPx() // vão da estante
+                val alvoY = prateleiraY.toPx() + 56.dp.toPx() - (h.toPx() * 0.5f) / 2f
                 translationX = capa.value * (w.toPx() / 2) * (1 - t) + alvoX * t
                 translationY = -30.dp.toPx() * (1 - t) + alvoY * t
                 val escalaFinalX = 20f / 140f
                 scaleX = 1f + (escalaFinalX - 1f) * t
-                scaleY = 1f + (0.36f - 1f) * t
+                scaleY = 1f + (0.5f - 1f) * t
             }
         ) {
             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(topEnd = 6.dp, bottomEnd = 6.dp)).background(Papel)) {

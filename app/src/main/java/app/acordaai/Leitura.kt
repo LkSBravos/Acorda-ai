@@ -328,7 +328,10 @@ fun Capa(l: Livro, modifier: Modifier) {
         } else {
             val cores = listOf(listOf(Sol, SolForte), listOf(Color(0xFF7C8CFF), Color(0xFF3B47A8)), listOf(Color(0xFF5EE6A8), Color(0xFF1F8A70)))
             val par = cores[(l.titulo.hashCode() and 0x7fffffff) % cores.size]
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(par)).padding(6.dp)) {
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(par))) {
+                TexturaCapa(Modifier.fillMaxSize())
+            }
+            Box(Modifier.fillMaxSize().padding(start = 11.dp, top = 8.dp, end = 6.dp, bottom = 6.dp)) {
                 Text(l.titulo, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, lineHeight = 11.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
                 Box(Modifier.align(Alignment.BottomStart).width(18.dp).height(2.dp).background(Color.White.copy(alpha = 0.7f)))
             }
