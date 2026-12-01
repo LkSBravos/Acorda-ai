@@ -364,6 +364,7 @@ fun CompraPlus() {
         if (pixId == null) {
             Text("R$ 14,49 · pagamento único", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
             Text("Pague pelo Pix aqui mesmo. O Plus é liberado na hora, sozinho.", color = TextoSuave, fontSize = 13.sp, textAlign = TextAlign.Center)
+            Text("O Pix aparece no nome de Lucas V. Braun, o desenvolvedor do Acorda Aí 🙂", color = TextoSuave, fontSize = 12.sp, textAlign = TextAlign.Center)
             OutlinedTextField(nome, { nome = it.take(40) }, label = { Text("Seu nome") }, singleLine = true,
                 shape = RoundedCornerShape(14.dp), colors = campo, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(email, { email = it.trim() }, label = { Text("Seu e-mail") }, singleLine = true,
@@ -419,6 +420,7 @@ fun CompraPlus() {
             Text("Pague R$ 14,49 pelo Pix", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
             Text("Copie o código e cole no app do seu banco (Pix copia e cola), ou leia o QR em outro celular.",
                 color = TextoSuave, fontSize = 13.sp, textAlign = TextAlign.Center)
+            Text("O Pix aparece no nome de Lucas V. Braun, o desenvolvedor do Acorda Aí 🙂", color = TextoSuave, fontSize = 12.5.sp, textAlign = TextAlign.Center)
             if (qr != null) {
                 Box(Modifier.size(210.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(10.dp)) {
                     androidx.compose.foundation.Image(qr, "QR do Pix", modifier = Modifier.fillMaxSize())

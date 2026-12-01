@@ -228,6 +228,7 @@ function telaPlus() {
       <div class="card" id="compra">
         <h2 style="text-align:center">R$ 14,49 · pagamento único</h2>
         <p class="mini" style="text-align:center;margin:0">Pague pelo Pix aqui mesmo. O Plus libera na hora, sozinho.</p>
+        <p class="mini" style="text-align:center;margin:0">O Pix aparece no nome de <b>Lucas V. Braun</b>, o desenvolvedor do Acorda Aí 🙂</p>
         <input type="text" id="pnome" placeholder="Seu nome" maxlength="40" value="${esc(db.get('nome', ''))}">
         <input type="email" id="pemail" placeholder="Seu e-mail" value="${esc(db.get('email', ''))}">
         <p class="mini" style="margin:0">O e-mail serve pra recuperar o Plus em outro celular.</p>
@@ -267,6 +268,7 @@ function mostrarPix() {
   const p = db.get('pix'); const box = $('#compra'); if (!p || !box) return;
   box.innerHTML = `<h2 style="text-align:center">Pague R$ 14,49 pelo Pix</h2>
     <p class="mini" style="text-align:center;margin:0">Copie o código e cole no app do seu banco (Pix copia e cola).</p>
+    <p class="mini" style="text-align:center;margin:0">O Pix aparece no nome de <b>Lucas V. Braun</b>, o desenvolvedor do Acorda Aí 🙂</p>
     ${p.qr ? `<img alt="QR do Pix" src="data:image/png;base64,${p.qr}" style="width:210px;height:210px;margin:0 auto;background:#fff;border-radius:16px;padding:10px">` : ''}
     <button class="btn" id="copiar">Copiar código Pix</button>
     <p style="text-align:center;margin:0">⏳ Esperando o pagamento… o Plus libera sozinho.</p>
