@@ -149,9 +149,39 @@ ABAS.ajustes = function () {
       <input type="file" id="bArq" accept="application/json,.json" hidden>
       <p class="mini" style="margin:0">Os arquivos dos livros (PDF/EPUB) não vão no backup.</p></div>`);
   $('#abreConvite').onclick = telaConvite;
+  sobre.insertAdjacentHTML('beforebegin', `<div class="card"><h2>Viagem</h2>${troca('tTrem', 'Trem partindo ao iniciar', 'Animação de "Boa viagem" com apito suave', db.get('partidaTrem', true))}</div>`);
+  $('#tTrem').onclick = () => { db.set('partidaTrem', !db.get('partidaTrem', true)); ABAS.ajustes(); };
   $('#bSalvar').onclick = salvarBackup;
   $('#bAbrir').onclick = () => $('#bArq').click();
   $('#bArq').onchange = (e) => e.target.files[0] && restaurarBackup(e.target.files[0]);
 };
 // confere o presente do convite de vez em quando
 setTimeout(() => { if (Date.now() - db.get('convConsulta', 0) > 6 * 3600e3) { db.set('convConsulta', Date.now()); atualizarConvite(); } }, 3000);
+
+// ===================== partida do trem =====================
+function apitoTrem() {
+  const a = audio(); if (!a) return; const t0 = a.currentTime + 0.05;
+  const saida = a.createGain(); saida.gain.value = 0.18; saida.connect(a.destination);
+  [[0.25, 0.42], [0.82, 0.85]].forEach(([ini, dur]) => {
+    const g = a.createGain(); g.gain.setValueAtTime(0, t0 + ini); g.gain.linearRampToValueAtTime(1, t0 + ini + 0.16); g.gain.setValueAtTime(1, t0 + ini + dur); g.gain.exponentialRampToValueAtTime(0.001, t0 + ini + dur + 0.35); g.connect(saida);
+    [440, 523.25, 659.25].forEach((f, k) => { const o = a.createOscillator(); o.frequency.value = f; const v = a.createGain(); v.gain.value = 0.3 - k * 0.04; o.connect(v); v.connect(g);
+      const lfo = a.createOscillator(); lfo.frequency.value = 5.2; const lg = a.createGain(); lg.gain.value = f * 0.004; lfo.connect(lg); lg.connect(o.frequency);
+      o.start(t0 + ini); o.stop(t0 + ini + dur + 0.4); lfo.start(t0 + ini); lfo.stop(t0 + ini + dur + 0.4); });
+  });
+  // tchuc tchuc
+  const ruido = a.createBuffer(1, a.sampleRate * 0.12, a.sampleRate); const dd = ruido.getChannelData(0); for (let i = 0; i < dd.length; i++) dd[i] = (Math.random() * 2 - 1) * Math.exp(-i / (a.sampleRate * 0.035));
+  let t = 1.0, iv = 0.46, vol = 0.5;
+  while (t < 3.5) { const s = a.createBufferSource(); s.buffer = ruido; const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; const g = a.createGain(); g.gain.value = vol; s.connect(f); f.connect(g); g.connect(saida); s.start(t0 + t); t += iv; iv = Math.max(0.14, iv * 0.84); vol *= t > 2.6 ? 0.8 : 0.97; }
+}
+function partidaTrem(destino) {
+  if (!db.get('partidaTrem', true)) return;
+  const cv = document.createElement('canvas'); cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:50;background:#0d0f2b';
+  document.body.appendChild(cv); apitoTrem();
+  const W = innerWidth, H = innerHeight, dpr = devicePixelRatio || 1; cv.width = W * dpr; cv.height = H * dpr;
+  const c = cv.getContext('2d'); const t0 = performance.now(); let fim = false;
+  const sair = () => { fim = true; cv.remove(); };
+  cv.onclick = sair;
+  const q = (ts) => { if (fim) return; const t = (ts - t0) / 1000; if (t >= TREM.total) return sair();
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); desenharPartida(c, W, H, t, destino); requestAnimationFrame(q); };
+  requestAnimationFrame(q);
+}

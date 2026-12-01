@@ -92,6 +92,7 @@ async function iniciarViagem() {
   V.watch = navigator.geolocation.watchPosition(posicao, (e) => { if (e.code === 1) { toast('Permita a localização pro Acorda Aí'); encerrarViagem(); } }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
   V.relogio = setInterval(() => { V.semSinal = Date.now() - V.ultimo > 120000; if (abaAtual === 'viagem') atualizarViagem(); }, 5000);
   irAba('viagem');
+  const dd = db.get('destino'); if (dd) partidaTrem(`${dd.n} - ${dd.u}`);
 }
 function encerrarViagem() {
   if (V.watch != null) navigator.geolocation.clearWatch(V.watch);

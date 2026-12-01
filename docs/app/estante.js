@@ -223,17 +223,7 @@ function enfeite(c, tipo, x, base, w, t) {
       for (let k = 0; k < 2; k++) { const f = (t * 0.6 + k * 0.5) % 1, x0 = cx - 3 + k * 6; c.beginPath(); c.moveTo(x0, base - 24); c.bezierCurveTo(x0 - 4, base - 30, x0 + 4, base - 34, x0, base - 40); c.strokeStyle = `rgba(255,255,255,${0.35 * (1 - f)})`; c.lineWidth = 1.4; c.lineCap = 'round'; c.stroke(); }
       break;
     }
-    case 'gato': {
-      oval(c, x + 4, base - 3, w - 8, 6, 'rgba(0,0,0,.3)'); const pe = '#ffa55a', pE = '#d47a35', re = 1 + 0.03 * Math.sin(t * 3);
-      oval(c, x + 6, base - 24 * re, w - 18, 24 * re, lin(c, 0, base - 24 * re, 0, base, [pe, pE]));
-      for (let k = 0; k < 3; k++) { c.beginPath(); c.ellipse(x + 20 + k * 9, base - 15, 6, 7, 0, (200 * Math.PI) / 180, (280 * Math.PI) / 180); c.strokeStyle = pE; c.lineWidth = 2; c.lineCap = 'round'; c.stroke(); }
-      const hx = x + w - 16, hy = base - 12; circE(c, hx, hy, 10, rad(c, hx, hy, 12, [pe, pE]));
-      [-1, 1].forEach((sx) => { c.beginPath(); c.moveTo(hx + sx * 3, hy - 7); c.lineTo(hx + sx * 9, hy - 15); c.lineTo(hx + sx * 10, hy - 4); c.closePath(); c.fillStyle = pe; c.fill(); });
-      [hx - 3.5, hx + 3.5].forEach((ex) => { c.beginPath(); c.arc(ex, hy - 1, 2.2, 0.2, Math.PI - 0.2); c.strokeStyle = '#3a2a22'; c.lineWidth = 1.2; c.stroke(); });
-      circE(c, hx, hy + 3, 1.3, '#ff8fa3');
-      c.beginPath(); c.moveTo(x + 8, base - 4); c.bezierCurveTo(x + 2, base - 2, x + 6, base + 2, x + 22, base - 1); c.strokeStyle = pE; c.lineWidth = 4.5; c.lineCap = 'round'; c.stroke();
-      c.font = 'bold 9px sans-serif'; c.fillStyle = `rgba(255,255,255,${(0.5 + 0.5 * Math.sin(t * 2)) * 0.8})`; c.fillText('z', hx + 8, hy - 16); break;
-    }
+    case 'gato': { gatoReal(c, x, base, w, t, plus ? db.get('gatoPel', 'laranja') : 'laranja', plus ? db.get('gatoRoupa', 'nada') : 'nada'); break; }
     case 'aparador': {
       oval(c, cx - 9, base - 2.5, 18, 5, 'rgba(0,0,0,.3)'); const m = lin(c, cx - 8, 0, cx + 8, 0, ['#5a5f70', '#d0d4e0', '#6a7080']);
       rrE(c, cx - 8, base - 4, 16, 4, 1, m); rrE(c, cx - 8, base - 60, 4, 58, 1.5, m); circE(c, cx - 6, base - 54, 3.5, '#c8922e'); break;
@@ -326,6 +316,8 @@ function telaEstante() {
       <span class="mini">Fundo</span>${chips(FUNDOS_EST.map(([id, n]) => [id, marca(id, n)]), fu, 'fundo')}
       <span class="mini">Plantas (pode escolher várias)</span><div class="chips">${PLANTAS_EST.map(([id, n]) => `<button class="chip ${it.has(id) ? 'on' : ''}" data-item="${id}">${esc(marca(id, n))}</button>`).join('')}</div>
       <span class="mini">Enfeites</span><div class="chips">${OBJETOS_EST.map(([id, n]) => `<button class="chip ${it.has(id) ? 'on' : ''}" data-item="${id}">${esc(marca(id, n))}</button>`).join('')}</div>
+      ${it.has('gato') ? `<span class="mini">Pelagem do gatinho</span>${chips(PELAGENS.map(([id, n]) => [id, plus || GATO_GRATIS.has(id) ? n : n + ' ✦']), db.get('gatoPel', 'laranja'), 'pel')}
+      <span class="mini">Roupinha</span>${chips(ROUPAS.map(([id, n]) => [id, plus || GATO_GRATIS.has(id) ? n : n + ' ✦']), db.get('gatoRoupa', 'nada'), 'roupa')}` : ''}
       ${troca('estLuz', 'Luz quente ✦', null, deco.luz())}
     </div>`);
   montarEstante($('#estCv', s), livros, 3);
@@ -338,5 +330,7 @@ function telaEstante() {
     const atual = new Set(db.get('estItens', ['suculenta', 'violeta', 'xicara'])); atual.has(id) ? atual.delete(id) : atual.add(id);
     db.set('estItens', [...atual]); const y = s.scrollTop; telaEstante(); $('#sobre').scrollTop = y;
   });
+  s.querySelectorAll('[data-pel]').forEach((b) => b.onclick = () => { if (!plus) return pedirPlus('As pelagens são do Plus'); db.set('gatoPel', b.dataset.pel); const y = s.scrollTop; telaEstante(); $('#sobre').scrollTop = y; });
+  s.querySelectorAll('[data-roupa]').forEach((b) => b.onclick = () => { if (!plus) return pedirPlus('As roupinhas são do Plus'); db.set('gatoRoupa', b.dataset.roupa); const y = s.scrollTop; telaEstante(); $('#sobre').scrollTop = y; });
   $('#estLuz', s).onclick = () => { if (!plus) return pedirPlus('A luz quente é do Plus'); db.set('estLuz', !db.get('estLuz', true)); const y = s.scrollTop; telaEstante(); $('#sobre').scrollTop = y; };
 }
