@@ -59,6 +59,8 @@ class TrackingService : Service(), LocationListener {
 
         const val N_VIAGEM = 1
         const val N_CIDADE = 2
+        const val N_CONTATO = 7
+        const val CH_CONTATO = "contato"
         const val N_ALARME = 3
 
         /** Estradas não são retas: multiplica a distância em linha reta por esse fator. */
@@ -127,7 +129,7 @@ class TrackingService : Service(), LocationListener {
         val d = prefs.destino()
         if (d == null) { stopSelf(); return }
         destino = d
-        alarmeDisparado = false
+        alarmeDisparado = false; avisoEnviado = false
         distInicial = null
         historico.clear()
         cidadeAtual = null
@@ -242,6 +244,11 @@ class TrackingService : Service(), LocationListener {
                 dist <= KM_SEGURANCA ->
                     disparar("Você chegou em ${d.rotulo}!")
             }
+        }
+
+        if (!avisoEnviado && Plus.ativo.value && AvisoContato.auto(this) && AvisoContato.fone(this).isNotBlank()) {
+            val m = AvisoContato.minutos(this)
+            if ((eta != null && eta <= m) || (eta == null && dist <= m * 0.8)) { avisoEnviado = true; avisarContato(d.rotulo, eta) }
         }
 
         TripBus.state.value = TripBus.state.value.copy(
@@ -378,6 +385,26 @@ class TrackingService : Service(), LocationListener {
         }
     }
 
+    private var avisoEnviado = false
+
+    /** Notificação: um toque abre o WhatsApp com a mensagem pronta pro contato. */
+    private fun avisarContato(destino: String, eta: Double?) {
+        val nome = AvisoContato.nome(this)
+        val link = AvisoContato.linkWhats(AvisoContato.fone(this), AvisoContato.mensagem(destino, eta, nome))
+        val abrir = PendingIntent.getActivity(this, 20, Intent(Intent.ACTION_VIEW, link), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val quem = nome.ifBlank { "seu contato" }
+        val n = NotificationCompat.Builder(this, CH_CONTATO)
+            .setSmallIcon(R.drawable.ic_notif)
+            .setContentTitle("Avisar $quem que você está chegando?")
+            .setContentText("Toque pra mandar no WhatsApp")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(abrir)
+            .addAction(0, "MANDAR NO WHATSAPP", abrir)
+            .setAutoCancel(true)
+            .build()
+        try { nm.notify(N_CONTATO, n) } catch (_: SecurityException) {}
+    }
+
     // ---------- Alarme ----------
 
     private fun disparar(motivo: String) {
@@ -418,6 +445,11 @@ class TrackingService : Service(), LocationListener {
     // ---------- Notificações ----------
 
     private fun criarCanais() {
+        nm.createNotificationChannel(
+            NotificationChannel(CH_CONTATO, "Avisar quem vai te buscar", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Lembrete pra mandar no WhatsApp que você está chegando"
+            }
+        )
         nm.createNotificationChannel(
             NotificationChannel(CH_VIAGEM, "Viagem em andamento", NotificationManager.IMPORTANCE_LOW).apply {
                 description = "Mostra distância e tempo até o destino"

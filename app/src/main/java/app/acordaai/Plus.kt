@@ -72,8 +72,25 @@ object Plus {
 
     fun carregar(ctx: Context) {
         val codigo = sp(ctx).getString("codigo", null)
-        ativo.value = codigo != null && validar(codigo) != null
+        ativo.value = (codigo != null && validar(codigo) != null) || conviteValido(ctx)
     }
+
+    /** Plus de presente do "Indique e ganhe": vale até a data assinada pelo servidor. */
+    private fun conviteValido(ctx: Context): Boolean {
+        val c = sp(ctx).getString("convite", null) ?: return false
+        val ate = validarConvite(c) ?: return false
+        return ate > System.currentTimeMillis()
+    }
+
+    fun ativarConvite(ctx: Context, codigo: String) {
+        val ate = validarConvite(codigo) ?: return
+        val atual = sp(ctx).getString("convite", null)?.let { validarConvite(it) } ?: 0L
+        if (ate >= atual) sp(ctx).edit().putString("convite", codigo).apply()
+        carregar(ctx)
+    }
+
+    private fun validarConvite(codigo: String): Long? = payloadAssinado(codigo.removePrefix("CONVITE-"))
+        ?.takeIf { it.optString("tipo") == "convite" }?.optLong("ate")
 
     fun nome(ctx: Context): String? = sp(ctx).getString("codigo", null)?.let { validar(it) }
 
@@ -86,8 +103,10 @@ object Plus {
     }
 
     /** Devolve o nome do comprador se o código é válido. */
-    private fun validar(codigo: String): String? = try {
-        val semPrefixo = codigo.removePrefix("ACORDA-")
+    private fun validar(codigo: String): String? =
+        payloadAssinado(codigo.removePrefix("ACORDA-"))?.takeIf { !it.has("tipo") && !it.has("ate") }?.optString("n", "Plus")
+
+    private fun payloadAssinado(semPrefixo: String): JSONObject? = try {
         val (p, s) = semPrefixo.split(".").let { it[0] to it[1] }
         val flags = Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
         val payload = Base64.decode(p, flags)
@@ -96,7 +115,7 @@ object Plus {
         val v = Signature.getInstance("SHA256withECDSA")
         v.initVerify(chave)
         v.update(payload)
-        if (v.verify(paraDer(assinatura))) JSONObject(String(payload)).optString("n", "Plus") else null
+        if (v.verify(paraDer(assinatura))) JSONObject(String(payload)) else null
     } catch (_: Exception) { null }
 
     /** WebCrypto assina em formato r||s (64 bytes); o Java espera DER. */

@@ -4,6 +4,9 @@
 // Variáveis secretas (Settings → Variables and Secrets do Worker):
 //   MP_ACCESS_TOKEN   → Access Token de produção do Mercado Pago (o mesmo do outro jogo serve)
 //   PLUS_PRIVATE_JWK  → chave privada do Plus (conteúdo do arquivo que o Claude mandou)
+//
+// "Indique e ganhe" precisa de um KV ligado ao Worker com o nome INDIC
+// (Bindings → Add → KV namespace). Sem ele, o resto continua funcionando.
 
 // Plano B: se o painel não deixar criar os Secrets, cole os valores aqui entre as aspas.
 // (O código do Worker no Cloudflare é privado da sua conta, mas NÃO publique esta versão preenchida em lugar nenhum.)
@@ -12,6 +15,10 @@ const CHAVE_PLUS_AQUI = '';
 
 const PRECO = 14.49;
 const DESCRICAO = 'Acorda Aí Plus (vitalício)';
+
+const POR_PREMIO = 3;
+const DIAS_PREMIO = 7;
+const DIA = 86400000;
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -32,6 +39,17 @@ async function assinar(env, nome, id) {
   const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, chave, dados);
   return 'ACORDA-' + b64u(dados) + '.' + b64u(sig);
 }
+
+async function assinarConvite(env, r, ate) {
+  const jwk = JSON.parse(env.PLUS_PRIVATE_JWK || CHAVE_PLUS_AQUI);
+  const chave = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const dados = new TextEncoder().encode(JSON.stringify({ n: 'Convite', tipo: 'convite', r, ate }));
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, chave, dados);
+  return 'CONVITE-' + b64u(dados) + '.' + b64u(sig);
+}
+
+const codigoOk = (r) => /^[A-HJ-NP-Z2-9]{6}$/.test(r || '');
+const aparelhoOk = (d) => /^[A-Za-z0-9]{8,64}$/.test(d || '');
 
 async function mp(env, caminho, opcoes = {}) {
   const r = await fetch('https://api.mercadopago.com' + caminho, {
@@ -93,6 +111,38 @@ export default {
         const p = (r.results || []).find(pago);
         if (!p) return json({ status: 'nao_encontrado' });
         return json({ status: 'approved', codigo: await assinar(env, nomeDe(p), p.id) });
+      }
+
+      // 4) indique e ganhe: o amigo ativa o convite (cada celular conta uma vez só)
+      if (url.pathname === '/indicar' && req.method === 'POST') {
+        if (!env.INDIC) return json({ ok: false, motivo: 'indisponivel' }, 503);
+        const { r, d } = await req.json();
+        if (!codigoOk(r) || !aparelhoOk(d)) return json({ ok: false, motivo: 'codigo' }, 400);
+        if (await env.INDIC.get('d:' + d)) return json({ ok: false, motivo: 'ja' });
+        // freio contra abuso: no máximo 3 ativações por dia vindas da mesma internet
+        const ip = req.headers.get('CF-Connecting-IP') || 'x';
+        const usos = Number((await env.INDIC.get('ip:' + ip)) || 0);
+        if (usos >= 3) return json({ ok: false, motivo: 'limite' }, 429);
+        await env.INDIC.put('ip:' + ip, String(usos + 1), { expirationTtl: 86400 });
+        const dono = await env.INDIC.get('dono:' + r);
+        if (dono === d) return json({ ok: false, motivo: 'codigo' });
+        await env.INDIC.put('d:' + d, r);
+        const atual = JSON.parse((await env.INDIC.get('r:' + r)) || '{"n":0,"ate":0}');
+        atual.n += 1;
+        if (atual.n % POR_PREMIO === 0) atual.ate = Math.max(Date.now(), atual.ate) + DIAS_PREMIO * DIA;
+        await env.INDIC.put('r:' + r, JSON.stringify(atual));
+        return json({ ok: true });
+      }
+
+      // 5) quem convidou consulta quantos amigos entraram e recebe o Plus de presente
+      if (url.pathname === '/indicacoes') {
+        if (!env.INDIC) return json({ erro: 'indisponivel' }, 503);
+        const r = url.searchParams.get('r'); const d = url.searchParams.get('d');
+        if (!codigoOk(r)) return json({ erro: 'codigo' }, 400);
+        if (aparelhoOk(d) && !(await env.INDIC.get('dono:' + r))) await env.INDIC.put('dono:' + r, d);
+        const atual = JSON.parse((await env.INDIC.get('r:' + r)) || '{"n":0,"ate":0}');
+        const codigo = atual.ate > Date.now() ? await assinarConvite(env, r, atual.ate) : '';
+        return json({ n: atual.n, ate: atual.ate, codigo });
       }
 
       return json({ ok: true, app: 'Acorda Aí Plus' });

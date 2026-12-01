@@ -1,5 +1,6 @@
 package app.acordaai
 
+import kotlinx.coroutines.launch
 import android.Manifest
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.NavigationBar
@@ -203,6 +204,7 @@ class MainActivity : ComponentActivity() {
     private fun abrirLink(i: Intent?) {
         val u = i?.data ?: return
         if (u.scheme != "acordaai") return
+        if (u.host == "convite") { u.getQueryParameter("r")?.let { tratarLinkConvite(this, it) }; i.data = null; return }
         val d = u.getQueryParameter("d") ?: return
         ErroBus.msg.value = Grupos.importar(this, d)
         NavBus.aba.value = Aba.LEITURA
@@ -213,6 +215,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         CeuBus.atualizarClima(this)
         PixPendente.conferir(this)
+        kotlinx.coroutines.MainScope().launch { Convite.atualizarDeVezEmQuando(this@MainActivity) }
         versao++
     }
 
@@ -318,6 +321,7 @@ fun TelaPrincipal(prefs: Prefs, versao: Int, acoes: Acoes) {
                     a == "tela:estante" -> TelaEstante { aberto = null }
                     a == "tela:estatisticas" -> TelaEstatisticas { aberto = null }
                     a == "tela:conquistas" -> TelaConquistas { aberto = null }
+                    a == "tela:convite" -> TelaConvite { aberto = null }
                 }
             }
         } else {
@@ -656,6 +660,7 @@ fun TelaViagem(t: TripState, acoes: Acoes) {
         Bloquinho("GPS", if (t.semSinal) "sem sinal" else if (t.esperandoGps) "buscando" else "ok", Modifier.weight(1f),
             cor = if (t.semSinal) Vermelho else if (t.esperandoGps) Sol else Verde)
     }
+    BotaoAvisarChegada(t.destino, t.etaMin)
 
     if (t.alarmeTocando) {
         Text(t.motivo ?: "Você está chegando!", color = Sol, fontSize = 16.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
@@ -802,6 +807,7 @@ fun AbaAlarme(prefs: Prefs, versao: Int, acoes: Acoes) {
             volumeAlto = it; prefs.volumeAlto = it
         }
     }
+    BlocoAvisarAlguem()
 }
 
 // ---------------- Aba Ajustes ----------------
@@ -832,6 +838,7 @@ fun AbaAjustes(prefs: Prefs, versao: Int, acoes: Acoes) {
             Text("Acorda Aí Plus ativo", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         }
     } else ChamadaPlus("Conheça o Acorda Aí Plus: passaporte, estante decorada, sons pra ler e muito mais")
+    CartaoConvite()
 
     Bloco("Durante a viagem", Icons.Filled.LocationOn) {
         LinhaSwitch("Avisar a cidade atual", "Notificação a cada cidade que você passa", avisoCidade) {
@@ -885,6 +892,7 @@ fun AbaAjustes(prefs: Prefs, versao: Int, acoes: Acoes) {
         ItemPermissao("Não economizar bateria no app", perm.bateria, acoes.abrirBateria)
     }
     BlocoMarca()
+    BlocoBackup()
 
     Row(
         verticalAlignment = Alignment.CenterVertically,

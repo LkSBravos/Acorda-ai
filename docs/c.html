@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convite · Acorda Aí</title>
+<meta name="description" content="Um amigo te convidou pro Acorda Aí, o despertador por GPS.">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@800;900&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d0f2b;--card:#18224a;--line:#2c3870;--ink:#f4f1ff;--soft:#b9b6dc;--sun:#ffb547;--coral:#ff7a59}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(ellipse at 50% 0%,#1b2a6b,var(--bg) 60%);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;display:grid;place-items:center;padding:24px 16px}
+.c{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:28px;padding:28px 24px;text-align:center}
+.ico{width:76px;height:76px;margin:0 auto 14px}
+h1{font:900 26px/1.1 Archivo,sans-serif;margin:0 0 8px;text-wrap:balance}
+p{color:var(--soft);margin:0 0 18px}
+.stat{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 22px}
+.stat div{background:#10163a;border-radius:16px;padding:12px}
+.stat b{display:block;font:900 22px Archivo,sans-serif;color:var(--sun)}
+.stat small{color:var(--soft);font-size:13px}
+.btn{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:999px;background:linear-gradient(90deg,var(--sun),var(--coral));color:#1a0f2a;font:800 17px Archivo,sans-serif;text-decoration:none;margin-bottom:10px}
+.sec{background:none;border:1px solid var(--line);color:var(--ink)}
+.btn:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+small.n{display:block;color:var(--soft);font-size:13px;margin-top:8px}
+</style>
+</head>
+<body>
+<main class="c">
+  <svg class="ico" viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="28" fill="#1b2a6b"/><circle cx="54" cy="58" r="26" fill="none" stroke="#ffb547" stroke-width="7"/><path d="M54 44v15l9 6" stroke="#ffb547" stroke-width="6" stroke-linecap="round" fill="none"/><circle cx="32" cy="30" r="9" fill="#ff7a59"/><circle cx="76" cy="30" r="9" fill="#ff7a59"/></svg>
+  <h1>Você ganhou um convite 🎁</h1>
+  <p>O Acorda Aí toca o alarme antes de você chegar no destino. Dá pra dormir tranquilo na viagem.</p>
+  <div class="stat"><div><b id="cod">------</b><small>código do convite</small></div><div><b>1 toque</b><small>pra ativar</small></div></div>
+  <a class="btn" id="abrir" href="#">Já instalei: ativar convite</a>
+  <a class="btn sec" href="./#instalar">Ainda não tenho o app</a>
+  <small class="n">Se o botão não abrir o app, digite o código em Ajustes › Indique e ganhe.</small>
+</main>
+<script>
+{
+  const r = (location.hash.slice(1) || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  if (r) document.getElementById('cod').textContent = r;
+  const fallback = encodeURIComponent(location.origin + location.pathname.replace(/c\.html$/, '') + '#instalar');
+  document.getElementById('abrir').href =
+    'intent://convite?r=' + r + '#Intent;scheme=acordaai;package=app.acordaai;S.browser_fallback_url=' + fallback + ';end';
+}
+</script>
+</body>
+</html>
