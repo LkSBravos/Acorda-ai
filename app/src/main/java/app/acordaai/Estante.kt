@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -122,7 +123,7 @@ fun TelaEstante(fechar: () -> Unit) {
             Canvas(
                 Modifier.fillMaxSize()
                     .pointerInput(livros, vw) {
-                        androidx.compose.foundation.gestures.detectTransformGestures { centro, pan, z, _ ->
+                        detectTransformGestures { centro, pan, z, _ ->
                             val novoZoom = (zoom * z).coerceIn(zMin, 3f)
                             val f = novoZoom / zoom
                             desloc = limitar((desloc - centro) * f + centro + pan, novoZoom)
