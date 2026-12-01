@@ -10,7 +10,7 @@
 const TOKEN_MP_AQUI = '';
 const CHAVE_PLUS_AQUI = '';
 
-const PRECO = 19.90;
+const PRECO = 14.49;
 const DESCRICAO = 'Acorda Aí Plus (vitalício)';
 
 const CORS = {

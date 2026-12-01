@@ -382,7 +382,7 @@ fun TelaPromoPlus(fechar: () -> Unit) {
             Box(Modifier.fillMaxWidth().height(62.dp).clip(RoundedCornerShape(22.dp))
                 .background(Brush.horizontalGradient(listOf(Sol, SolForte, Sol), startX = -400f + brilho * 1200f, endX = 400f + brilho * 1200f))
                 .clickable { NavBus.tela.value = "tela:plus" }, contentAlignment = Alignment.Center) {
-                Text("Quero o Plus · R$ 19,90 pra sempre", color = Noite, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Quero o Plus · R$ 14,49 pra sempre", color = Noite, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
             }
             Text("Pagamento único pelo Pix · libera na hora", color = TextoSuave, fontSize = 12.5.sp, modifier = Modifier.padding(top = 8.dp))
             Text("Agora não", color = TextoSuave, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { fechar() }.padding(12.dp))

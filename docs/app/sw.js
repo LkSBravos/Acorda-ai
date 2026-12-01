@@ -1,5 +1,5 @@
 // Guarda o app pra funcionar sem internet
-const VERSAO = 'acordaai-web-1';
+const VERSAO = 'acordaai-web-2';
 const ARQUIVOS = ['./', 'index.html', 'app.css', 'core.js', 'viagem.js', 'leitura.js', 'jogos.js', 'municipios.csv', 'icone-180.png', 'icone-192.png', 'manifest.json'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(ARQUIVOS))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSAO).map((k) => caches.delete(k))))); self.clients.claim(); });

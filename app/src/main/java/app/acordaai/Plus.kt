@@ -341,7 +341,7 @@ fun CompraPlus() {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (pixId == null) {
-            Text("R$ 19,90 · pagamento único", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+            Text("R$ 14,49 · pagamento único", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
             Text("Pague pelo Pix aqui mesmo. O Plus é liberado na hora, sozinho.", color = TextoSuave, fontSize = 13.sp, textAlign = TextAlign.Center)
             OutlinedTextField(nome, { nome = it.take(40) }, label = { Text("Seu nome") }, singleLine = true,
                 shape = RoundedCornerShape(14.dp), colors = campo, modifier = Modifier.fillMaxWidth())
@@ -395,7 +395,7 @@ fun CompraPlus() {
                     android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size)?.asImageBitmap()
                 } catch (_: Exception) { null }
             }
-            Text("Pague R$ 19,90 pelo Pix", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Pague R$ 14,49 pelo Pix", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
             Text("Copie o código e cole no app do seu banco (Pix copia e cola), ou leia o QR em outro celular.",
                 color = TextoSuave, fontSize = 13.sp, textAlign = TextAlign.Center)
             if (qr != null) {

@@ -78,11 +78,16 @@ fun TelaEstante(fechar: () -> Unit) {
     val v by LeituraBus.versao.collectAsState()
     val livros = remember(v) { Biblioteca.livros(ctx).filter { it.terminado > 0 }.sortedBy { it.terminado } }
     var estilo by remember { mutableIntStateOf(spE(ctx).getInt("estilo", 0)) }
-    var plantas by remember { mutableStateOf(spE(ctx).getBoolean("plantas", true)) }
+    var enfeites by remember { mutableStateOf(DecoEstante.itens(ctx)) }
+    var fundoSel by remember { mutableStateOf(DecoEstante.fundo(ctx)) }
     var luz by remember { mutableStateOf(spE(ctx).getBoolean("luz", true)) }
     var detalhe by remember { mutableStateOf<Livro?>(null) }
     val e = if (plus) ESTILOS_ESTANTE[estilo] else ESTILOS_ESTANTE[0]
-    val usarPlantas = plus && plantas
+    val itensUsados = if (plus) enfeites else enfeites.filter { it in GRATIS_ESTANTE }.toSet()
+    val fundoUsado = if (plus || fundoSel in GRATIS_ESTANTE) fundoSel else "madeira"
+    fun rot(id: String, n: String) = if (plus || id in GRATIS_ESTANTE) n else "$n ✦"
+    val tAnim by androidx.compose.animation.core.rememberInfiniteTransition(label = "est").animateFloat(
+        0f, 628f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(600_000, easing = androidx.compose.animation.core.LinearEasing)), label = "t")
     val usarLuz = plus && luz
     val fmt = remember { SimpleDateFormat("dd 'de' MMMM 'de' yyyy", Locale("pt", "BR")) }
     BackHandler { fechar() }
@@ -101,15 +106,17 @@ fun TelaEstante(fechar: () -> Unit) {
 
         // estante grande: arraste pros lados e use dois dedos pra aproximar
         val porPrateleira = 12
-        val prateleiras = maxOf(3, (livros.size + porPrateleira - 1) / porPrateleira)
+        val arrumacao = remember(livros, itensUsados) { arrumarEstante(livros, itensUsados, porPrateleira) }
+        val prateleiras = maxOf(3, (arrumacao.maxOfOrNull { it.prateleira } ?: 0) + 1)
         val dens = androidx.compose.ui.platform.LocalDensity.current.density
         val slot = 38f * dens
+        val teto = if ("samambaia" in itensUsados || "cordao" in itensUsados) 70f * dens else 0f
         val largCont = 40f * dens + porPrateleira * slot
-        val altCont = 16f * dens + prateleiras * 150f * dens
+        val altCont = teto + 16f * dens + prateleiras * 150f * dens
         var zoom by remember { mutableStateOf(1f) }
         var desloc by remember { mutableStateOf(Offset.Zero) }
         BoxWithConstraints(
-            Modifier.fillMaxWidth().height(440.dp).clip(RoundedCornerShape(24.dp))
+            Modifier.fillMaxWidth().height(460.dp).clip(RoundedCornerShape(24.dp))
                 .background(Brush.verticalGradient(listOf(e.fundo, androidx.compose.ui.graphics.lerp(e.fundo, Color.Black, 0.3f))))
         ) {
             val vw = constraints.maxWidth.toFloat(); val vh = constraints.maxHeight.toFloat()
@@ -122,7 +129,7 @@ fun TelaEstante(fechar: () -> Unit) {
             }
             Canvas(
                 Modifier.fillMaxSize()
-                    .pointerInput(livros, vw) {
+                    .pointerInput(livros, vw, altCont) {
                         detectTransformGestures { centro, pan, z, _ ->
                             val novoZoom = (zoom * z).coerceIn(zMin, 3f)
                             val f = novoZoom / zoom
@@ -130,41 +137,57 @@ fun TelaEstante(fechar: () -> Unit) {
                             zoom = novoZoom
                         }
                     }
-                    .pointerInput(livros, zoom, desloc) {
+                    .pointerInput(arrumacao, zoom, desloc, teto) {
                         detectTapGestures { toque ->
-                            val p = (toque - desloc) / zoom
-                            val prat = ((p.y - 8 * dens) / (150 * dens)).toInt()
+                            val o = limitar(desloc, zoom)
+                            val p = (toque - o) / zoom
+                            val prat = ((p.y - teto - 8 * dens) / (150 * dens)).toInt()
                             val col = ((p.x - 20 * dens) / slot).toInt()
-                            if (col in 0 until porPrateleira && prat >= 0) livros.getOrNull(prat * porPrateleira + col)?.let { detalhe = it }
+                            arrumacao.firstOrNull { it.prateleira == prat && col >= it.slot && col < it.slot + it.item.slots }?.item?.livro?.let { detalhe = it }
                         }
                     }
             ) {
                 val o = limitar(desloc, zoom)
+                val t = tAnim
                 withTransform({ translate(o.x, o.y); scale(zoom, zoom, Offset.Zero) }) {
                     val d = dens
-                    // fundo de madeira da estante e laterais
-                    // fundo da estante: madeira escura com veios e cantos sombreados
+                    // fundo
                     val fundoMad = androidx.compose.ui.graphics.lerp(e.sombra, Color.Black, 0.45f)
                     drawRoundRect(Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(fundoMad, Color.Black, 0.3f), fundoMad)), Offset(0f, 0f), Size(largCont, altCont), CornerRadius(14 * d))
-                    veios(0f, 0f, largCont, altCont, false, 3, d)
+                    if (fundoUsado == "madeira") veios(0f, 0f, largCont, altCont, false, 3, d)
+                    else fundoEstante(fundoUsado, 10 * d, 8 * d, largCont - 20 * d, altCont - 8 * d, d)
                     drawRect(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Transparent), startX = 10 * d, endX = 40 * d), Offset(10 * d, 0f), Size(30 * d, altCont))
                     drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)), startX = largCont - 40 * d, endX = largCont - 10 * d), Offset(largCont - 40 * d, 0f), Size(30 * d, altCont))
+                    drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.4f), Color.Transparent), startY = 8 * d, endY = 30 * d), Offset(0f, 8 * d), Size(largCont, 22 * d))
                     // laterais e topo
                     listOf(0f, largCont - 10 * d).forEach { lx ->
                         drawRect(Brush.horizontalGradient(listOf(androidx.compose.ui.graphics.lerp(e.madeira, Color.White, 0.15f), e.madeira, androidx.compose.ui.graphics.lerp(e.madeira, Color.Black, 0.3f)), startX = lx, endX = lx + 10 * d), Offset(lx, 0f), Size(10 * d, altCont))
                         veios(lx, 0f, 10 * d, altCont, false, lx.toInt(), d)
                     }
                     drawRect(Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(e.madeira, Color.White, 0.18f), e.madeira), startY = 0f, endY = 8 * d), Offset(0f, 0f), Size(largCont, 8 * d))
+                    if ("cordao" in itensUsados) cordaoDeLuz(16 * d, largCont - 32 * d, 10 * d, d, t)
                     for (p in 0 until prateleiras) {
-                        val base = 8 * d + (p + 1) * 150 * d - 18 * d
+                        val base = teto + 8 * d + (p + 1) * 150 * d - 18 * d
                         if (usarLuz) drawOval(
                             Brush.radialGradient(listOf(Color(0xFFFFD27A).copy(alpha = 0.22f), Color.Transparent), center = Offset(largCont / 2, base - 70 * d), radius = largCont * 0.5f),
                             Offset(0f, base - 140 * d), Size(largCont, 160 * d)
                         )
                         tabua(8 * d, base, largCont - 16 * d, e.madeira, e.sombra, d, p + 1)
-                        val daPrat = livros.drop(p * porPrateleira).take(porPrateleira)
-                        daPrat.forEachIndexed { i, l -> lombada(l, 20 * d + i * slot, base, slot, d) }
-                        if (usarPlantas && daPrat.size < porPrateleira - 1) planta(20 * d + (porPrateleira - 1) * slot + slot * 0.1f, base, d, p)
+                        arrumacao.filter { it.prateleira == p }.forEach { pos ->
+                            val x = 20 * d + pos.slot * slot
+                            val l = pos.item.livro
+                            if (l != null) lombada(l, x, base, slot, d) else enfeite(pos.item.tipo, x, base, pos.item.slots * slot, d, t)
+                        }
+                    }
+                    // pendurados por cima de tudo
+                    if ("hera" in itensUsados) {
+                        val b0 = teto + 8 * d + 150 * d - 18 * d
+                        hera(largCont - 70 * d, b0 + 8 * d, d, t)
+                        if (prateleiras > 2) hera(30 * d, b0 + 2 * 150 * d + 8 * d, d, t + 2f)
+                    }
+                    if ("samambaia" in itensUsados) {
+                        samambaia(largCont * 0.18f, 8 * d, d, t)
+                        samambaia(largCont * 0.82f, 8 * d, d, t + 1.5f)
                     }
                 }
             }
@@ -182,11 +205,26 @@ fun TelaEstante(fechar: () -> Unit) {
         }
 
         Text("Decorar a estante", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        if (!plus) ChamadaPlus("Escolha a madeira, coloque plantinhas e uma luz quentinha com o Plus")
+        if (!plus) ChamadaPlus("Algumas decorações já são suas. As marcadas com ✦ (samambaias, flores, luzinhas, gatinho e mais) vêm com o Plus")
+        Text("Madeira", color = TextoSuave, fontSize = 13.sp)
         Chips(ESTILOS_ESTANTE.mapIndexed { i, s -> s.nome to (plus && estilo == i) }) { i ->
             if (!plus) Plus.pedir() else { estilo = i; spE(ctx).edit().putInt("estilo", i).apply() }
         }
-        LinhaSwitch("Plantinhas", null, usarPlantas) { if (!plus) Plus.pedir() else { plantas = it; spE(ctx).edit().putBoolean("plantas", it).apply() } }
+        Text("Fundo", color = TextoSuave, fontSize = 13.sp)
+        Chips(FUNDOS_ESTANTE.map { (id, n) -> rot(id, n) to (fundoUsado == id) }) { i ->
+            val id = FUNDOS_ESTANTE[i].first
+            if (!plus && id !in GRATIS_ESTANTE) Plus.pedir() else { fundoSel = id; DecoEstante.setFundo(ctx, id) }
+        }
+        Text("Plantas (pode escolher várias)", color = TextoSuave, fontSize = 13.sp)
+        Chips(PLANTAS_ESTANTE.map { (id, n) -> rot(id, n) to (id in itensUsados) }) { i ->
+            val id = PLANTAS_ESTANTE[i].first
+            if (!plus && id !in GRATIS_ESTANTE) Plus.pedir() else { DecoEstante.alternar(ctx, id); enfeites = DecoEstante.itens(ctx) }
+        }
+        Text("Enfeites", color = TextoSuave, fontSize = 13.sp)
+        Chips(OBJETOS_ESTANTE.map { (id, n) -> rot(id, n) to (id in itensUsados) }) { i ->
+            val id = OBJETOS_ESTANTE[i].first
+            if (!plus && id !in GRATIS_ESTANTE) Plus.pedir() else { DecoEstante.alternar(ctx, id); enfeites = DecoEstante.itens(ctx) }
+        }
         LinhaSwitch("Luz quente", null, usarLuz) { if (!plus) Plus.pedir() else { luz = it; spE(ctx).edit().putBoolean("luz", it).apply() } }
         Spacer(Modifier.height(20.dp))
     }
