@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
@@ -248,7 +249,7 @@ fun AnimEstanteCaindo(modifier: Modifier) {
         titulos.forEachIndexed { i, tt ->
             val a = ((t * 1.6f * titulos.size) - i).coerceIn(0f, 1f)
             val e = FastOutSlowInEasing.transform(a)
-            if (e > 0f) androidx.compose.ui.graphics.drawscope.translate(top = -(1 - e) * 220 * d) { lombadaDe(tt, x0 + i * lw, base, lw, d, alpha = e) }
+            if (e > 0f) translate(top = -(1 - e) * 220 * d) { lombadaDe(tt, x0 + i * lw, base, lw, d, alpha = e) }
         }
     }
 }
