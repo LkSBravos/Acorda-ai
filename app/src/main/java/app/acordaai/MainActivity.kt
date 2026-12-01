@@ -202,6 +202,7 @@ class MainActivity : ComponentActivity() {
 
     /** Link de grupo de leitura vindo de um amigo (acordaai://grupo?d=...). */
     private fun abrirLink(i: Intent?) {
+        i?.getStringExtra("tela")?.let { NavBus.tela.value = it; i.removeExtra("tela") }
         // atalho / widget / favorito: já começa a viagem
         Favoritos.destinoDe(i ?: return)?.let { c ->
             i.action = null

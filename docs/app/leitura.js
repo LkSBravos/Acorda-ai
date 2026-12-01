@@ -115,7 +115,7 @@ ABAS.leitura = function () {
       <div class="linha"><span class="mini cresce">${terminados.length} ${terminados.length === 1 ? 'livro terminado' : 'livros terminados'}</span><b style="color:var(--sol)">Ver e decorar ›</b></div></div>
     <p class="mini" style="text-align:center">Segure o dedo num livro pra marcar como terminado ou remover.</p>
   </div>`;
-  montarEstante($('#estPrev'), terminados.sort((a, b) => a.terminado - b.terminado), 1); $('#cardEstante').onclick = telaEstante;
+  montarEstante($('#estPrev'), [...terminados.sort((a, b) => a.terminado - b.terminado), ...lista.filter((l) => l.pos > 0 || l.seg > 0)], 1); $('#cardEstante').onclick = telaEstante;
   $('#meta').onclick = () => { const o = [10, 15, 20, 30, 45, 60, 90]; db.set('meta', o[(o.indexOf(meta) + 1) % o.length]); ABAS.leitura(); };
   $('#iniciarLeitura').onclick = () => (ativo ? abrirLivro(ativo.id) : dialogoIniciar());
   $('#addLivro').onclick = () => { if (!podeAdicionar()) return pedirPlus(`Sem o Plus, a estante guarda até ${LIMITE_ESTANTE} livros em andamento`); $('#arquivo').click(); };

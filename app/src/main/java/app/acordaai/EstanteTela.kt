@@ -70,7 +70,12 @@ fun TelaEstante(fechar: () -> Unit) {
     val ctx = LocalContext.current
     val plus = plusAtivo()
     val v by LeituraBus.versao.collectAsState()
-    val livros = remember(v) { Biblioteca.livros(ctx).filter { it.terminado > 0 }.sortedBy { it.terminado } }
+    val livros = remember(v) {
+        val todos = Biblioteca.livros(ctx)
+        todos.filter { it.terminado > 0 }.sortedBy { it.terminado } +
+            todos.filter { it.terminado == 0L && (it.posicao > 0 || it.segundos > 0) }.sortedBy { it.adicionadoEm }
+    }
+    val terminados = livros.count { it.terminado > 0 }; val lendo = livros.size - terminados
     val sp = remember { ctx.applicationContext.getSharedPreferences("estante", android.content.Context.MODE_PRIVATE) }
     var estilo by remember { mutableIntStateOf(sp.getInt("estilo", 0)) }
     var luz by remember { mutableStateOf(sp.getBoolean("luz", true)) }
@@ -105,7 +110,7 @@ fun TelaEstante(fechar: () -> Unit) {
             Icon(Icones.Voltar, "Voltar", tint = Color.White, modifier = Modifier.clip(CircleShape).clickable { fechar() }.padding(8.dp))
             Column(Modifier.padding(start = 4.dp).weight(1f)) {
                 Text("Minha estante", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-                Text("${livros.size} ${if (livros.size == 1) "livro terminado" else "livros terminados"}", color = TextoSuave, fontSize = 13.sp)
+                Text("$terminados ${if (terminados == 1) "terminado" else "terminados"}" + (if (lendo > 0) " · $lendo com marcador" else ""), color = TextoSuave, fontSize = 13.sp)
             }
             Text(
                 if (editando) "✓ Pronto" else "✋ Arrumar",
@@ -276,7 +281,7 @@ fun TelaEstante(fechar: () -> Unit) {
                     }
                     fun desenhaItem(it: ItemEstante, x: Float, base: Float) {
                         val l = it.livro
-                        if (l != null) lombadaDe(l.titulo, x, base, slot, d)
+                        if (l != null) lombadaDe(l.titulo, x, base, slot, d, marcador = l.terminado == 0L)
                         else enfeite(it.tipo, x, base, it.slots * slot, d, t, variantes[it.tipo] ?: 0, pel, roupa)
                     }
                     arrumacao.forEach { pos -> if (arr?.chave != pos.item.chave) desenhaItem(pos.item, 20 * d + pos.slot * slot, baseDe(pos.prateleira)) }
@@ -308,7 +313,7 @@ fun TelaEstante(fechar: () -> Unit) {
         }
         if (editando) Text("↺ Arrumar tudo sozinho", color = TextoSuave, fontSize = 13.sp,
             modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { DecoEstante.arrumarDeNovo(ctx); salvas = emptyMap(); pend = emptyMap() }.padding(6.dp))
-        if (livros.isEmpty()) Text("Quando terminar um livro, ele vem morar aqui. Marque como terminado ao finalizar a leitura, ou segurando o dedo no livro.",
+        if (livros.isEmpty()) Text("Os livros que você começar aparecem aqui com o marcador de página. Quando terminar, ele sai e o livro fica de vez na estante.",
             color = TextoSuave, fontSize = 13.5.sp, lineHeight = 19.sp)
 
         // ---------------- menu de decoração ----------------
@@ -379,7 +384,18 @@ fun TelaEstante(fechar: () -> Unit) {
     }
 
     detalhe?.let { l ->
-        AlertDialog(
+        if (l.terminado == 0L) AlertDialog(
+            onDismissRequest = { detalhe = null },
+            title = { Text(l.titulo) },
+            text = {
+                Text("Lendo agora 🔖" +
+                    (if (l.total > 1 && l.tipo != "fisico") "\n${(l.progresso * 100).toInt()}% lido" else if (l.posicao > 0) "\nParou na página ${l.posicao + 1}" else "") +
+                    (if (l.segundos > 0) "\n${formatarDuracao(l.segundos / 60)} de leitura" else ""))
+            },
+            confirmButton = { TextButton(onClick = { detalhe = null; NavBus.tela.value = "livro:${l.id}" }) { Text("Continuar lendo", color = Sol, fontWeight = FontWeight.Bold) } },
+            dismissButton = { TextButton(onClick = { detalhe = null }) { Text("Fechar", color = TextoSuave) } },
+            containerColor = Cartao, titleContentColor = Color.White, textContentColor = TextoSuave
+        ) else AlertDialog(
             onDismissRequest = { detalhe = null },
             title = { Text(l.titulo) },
             text = {

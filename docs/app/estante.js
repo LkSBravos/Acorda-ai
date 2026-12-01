@@ -47,7 +47,7 @@ function tabua(c, x, y, w, mad, som, sem) {
   linha(c, x, y + 3, x + w, y + 3, 'rgba(255,255,255,.25)', 0.8);
   ret(c, x + 2, y + 13, w - 4, 17, lin(c, 0, y + 13, 0, y + 30, ['rgba(0,0,0,.45)', 'rgba(0,0,0,0)']));
 }
-function lombada(c, titulo, x, base, lw) {
+function lombada(c, titulo, x, base, lw, marcador) {
   const h = hashS(titulo); const cor = CORES_LOMB[h % CORES_LOMB.length];
   const alt = 88 + (Math.floor(h / 7) % 34), larg = lw * (0.72 + (Math.floor(h / 3) % 20) / 100);
   const incl = Math.floor(h / 11) % 9 === 0, est = Math.floor(h / 13) % 4;
@@ -66,6 +66,12 @@ function lombada(c, titulo, x, base, lw) {
     c.save(); c.translate(x + larg / 2 + 3.5, base - 20); c.rotate(-Math.PI / 2);
     c.font = 'bold 9.5px Georgia,serif'; c.fillStyle = est === 3 ? 'rgba(40,30,20,.9)' : lum < 0.55 ? 'rgba(255,236,190,.92)' : 'rgba(28,22,48,.86)';
     c.fillText(titulo.slice(0, 16), 0, 0); c.restore();
+    if (marcador) { // fitinha de marcador de página nos livros em andamento
+      const fx = x + larg * 0.7, fw = 5, topo = base - alt - 7, fim = base - alt + 17;
+      c.beginPath(); c.moveTo(fx, topo); c.lineTo(fx + fw, topo); c.lineTo(fx + fw, fim); c.lineTo(fx + fw / 2, fim - 3.5); c.lineTo(fx, fim); c.closePath();
+      c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = 1.6; c.stroke(); c.fillStyle = lin(c, fx, 0, fx + fw, 0, ['#a81e2e', '#e0455a', '#a81e2e']); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(fx + fw * 0.3, topo, 0.8, fim - topo - 4);
+    }
   };
   incl ? girar(c, x, base, -8, des) : des();
 }
@@ -285,7 +291,7 @@ function montarEstante(cv, livros, minPrat = 2, editavel = false) {
   const dpr = devicePixelRatio || 1; cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
   const c = cv.getContext('2d'); const ox = (W - largCont) / 2; let vivo = true; const t0 = performance.now();
   const baseDe = (p) => teto + 8 + (p + 1) * 150 - 18;
-  const desenhar = (it, x, base, t) => (it.l ? lombada(c, it.l.titulo, x, base, 38) : enfeite(c, it.tipo, x, base, it.s * 38, t));
+  const desenhar = (it, x, base, t) => (it.l ? lombada(c, it.l.titulo, x, base, 38, !it.l.terminado) : enfeite(c, it.tipo, x, base, it.s * 38, t));
   const mao = { a: null, gx: 0, gy: 0, x: 0, y: 0 };
   const alvoDe = (m) => ({ s: Math.max(0, Math.min(por - m.a.it.s, Math.round((m.x - m.gx - 20) / 38))), p: Math.max(0, Math.min(prats - 1, Math.round((m.y - m.gy - teto - 8 + 18) / 150 - 1))) });
   if (editar) {
@@ -350,11 +356,13 @@ function montarEstante(cv, livros, minPrat = 2, editavel = false) {
 
 /** Tela "Minha estante" com as opções de decoração. */
 function telaEstante() {
-  const livros = (db.get('livros', []) || []).filter((l) => l.terminado).sort((a, b) => a.terminado - b.terminado);
+  const todos = db.get('livros', []) || [];
+  const livros = [...todos.filter((l) => l.terminado).sort((a, b) => a.terminado - b.terminado), ...todos.filter((l) => !l.terminado && (l.pos > 0 || l.seg > 0)).sort((a, b) => (a.add || 0) - (b.add || 0))];
+  const nTerm = livros.filter((l) => l.terminado).length, nLendo = livros.length - nTerm;
   const marca = (id, n) => (plus || GRATIS_EST.has(id) ? n : n + ' ✦');
   const it = deco.itens(), fu = deco.fundo(), es = deco.estilo();
   const s = abrirSobre(`
-    <div class="cabec"><button class="voltar" id="volta" aria-label="Voltar">‹</button><div class="cresce"><h1 style="margin:0">Minha estante</h1><span class="mini">${livros.length} ${livros.length === 1 ? 'livro terminado' : 'livros terminados'}</span></div>
+    <div class="cabec"><button class="voltar" id="volta" aria-label="Voltar">‹</button><div class="cresce"><h1 style="margin:0">Minha estante</h1><span class="mini">${nTerm} ${nTerm === 1 ? 'terminado' : 'terminados'}${nLendo ? ` · ${nLendo} com marcador` : ''}</span></div>
       <button class="chip ${estEditando ? 'on' : ''}" id="estArrumar">${estEditando ? '✓ Pronto' : '✋ Arrumar'}</button></div>
     <div class="pilha">
       ${estEditando ? '<p class="mini" style="color:var(--sol);margin:0">Arraste livros, plantas, enfeites e o gatinho pra onde quiser.</p>' : ''}

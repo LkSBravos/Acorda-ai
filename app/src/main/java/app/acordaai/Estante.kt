@@ -77,7 +77,7 @@ private fun DrawScope.lombada(l: Livro, x: Float, base: Float, lw: Float, d: Flo
 private val OURO = listOf(Color(0xFF9C6F22), Color(0xFFFFE3A0), Color(0xFFC8922E), Color(0xFF8A5E1A))
 
 /** Lombada de livro com volume (luz e sombra), faixas douradas, textura de tecido e título. */
-fun DrawScope.lombadaDe(titulo: String, x: Float, base: Float, lw: Float, d: Float, alpha: Float = 1f) {
+fun DrawScope.lombadaDe(titulo: String, x: Float, base: Float, lw: Float, d: Float, alpha: Float = 1f, marcador: Boolean = false) {
     val h = titulo.hashCode() and 0x7fffffff
     val cor = CORES_LOMBADA[h % CORES_LOMBADA.size]
     val alt = (88 + (h / 7) % 34) * d
@@ -130,6 +130,16 @@ fun DrawScope.lombadaDe(titulo: String, x: Float, base: Float, lw: Float, d: Flo
         drawContext.canvas.nativeCanvas.apply {
             save(); translate(x + larg / 2 + 3.5f * d, base - 20 * d); rotate(-90f)
             drawText(texto, 0f, 0f, p); restore()
+        }
+        // marcador de página (fitinha) nos livros que ainda estão sendo lidos
+        if (marcador) {
+            val fx = x + larg * 0.7f; val fw = 5f * d; val topo = base - alt - 7 * d; val fim = base - alt + 17 * d
+            val fita = androidx.compose.ui.graphics.Path().apply {
+                moveTo(fx, topo); lineTo(fx + fw, topo); lineTo(fx + fw, fim); lineTo(fx + fw / 2, fim - 3.5f * d); lineTo(fx, fim); close()
+            }
+            drawPath(fita, Color.Black.copy(alpha = 0.3f * alpha), style = androidx.compose.ui.graphics.drawscope.Stroke(1.6f * d))
+            drawPath(fita, Brush.horizontalGradient(listOf(Color(0xFFA81E2E), Color(0xFFE0455A), Color(0xFFA81E2E)), startX = fx, endX = fx + fw), alpha = alpha)
+            drawRect(Color.White.copy(alpha = 0.25f * alpha), Offset(fx + fw * 0.3f, topo), Size(0.8f * d, fim - topo - 4 * d))
         }
     }
     if (inclinado) rotate(-8f, Offset(x, base)) { desenhar() } else desenhar()
