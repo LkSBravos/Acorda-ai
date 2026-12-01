@@ -85,7 +85,7 @@ object CeuWidget {
                 p.color = c(0xFFFFD98A); cv.drawArc(RectF(sx - 22, hz - 22, sx + 22, hz + 22), 180f, 180f, true, p)
             }
         }
-        if (escuro) {
+        if (escuro && tipo != "andromeda") {
             p.color = c(0xFFF4EFE0); cv.drawCircle(W * 0.86f, hz * 0.22f, 9f, p)
             p.color = P.ceu.first().second; cv.drawCircle(W * 0.86f + 4, hz * 0.22f - 3, 8f, p)
         }
@@ -159,7 +159,7 @@ object CeuWidget {
             val x = W * 0.55f + t * W * cos(-0.5f) - d * sin(-0.5f); val y = H * 0.2f + t * W * sin(-0.5f) + d * cos(-0.5f)
             p.color = argb(0.5f * r.n() * forca, Color.WHITE); cv.drawRect(x, y, x + 0.8f, y + 0.8f, p)
         }
-        val cx = W * 0.3f; val cy = H * 0.26f; val rx = minOf(78f, W * 0.24f); val ry = rx * 0.27f
+        val cx = W * 0.66f; val cy = H * 0.36f; val rx = minOf(78f, W * 0.24f); val ry = rx * 0.27f
         cv.save(); cv.translate(cx, cy); cv.rotate(-35.5f)
         p.shader = RadialGradient(0f, 0f, rx * 1.25f, argb(0.18f * forca, 0xFFA0B4FF.toInt()), 0x00A0B4FF, Shader.TileMode.CLAMP)
         cv.drawOval(RectF(-rx * 1.25f, -ry * 1.6f, rx * 1.25f, ry * 1.6f), p); p.shader = null
