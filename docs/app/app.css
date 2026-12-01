@@ -92,3 +92,28 @@ input:focus,textarea:focus{border-color:var(--sol)}
 .estante i{width:20px;border-radius:3px;display:block}
 .toque{min-height:44px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* mapa */
+.mapa-caixa{position:relative;height:300px;border-radius:24px;overflow:hidden;background:#10163a}
+.mapa-caixa.cheia{position:fixed;inset:0;z-index:40;height:auto;border-radius:0}
+.mapa{position:absolute;inset:0;background:#10163a}
+.mapa.noite .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) saturate(.75)}
+.leaflet-container{font:12px Inter,sans-serif;background:#10163a}
+.leaflet-control-attribution{background:#0d0f2bcc!important;color:#b9b6dc!important}.leaflet-control-attribution a{color:#ffb547!important}
+.m-bt{position:absolute;z-index:500;display:flex;gap:8px}
+.m-dir{top:10px;right:10px;flex-direction:column}.m-baixo{left:10px;bottom:10px}
+.m-bt button{border:0;border-radius:14px;background:#10163ae6;color:#fff;font:700 17px Inter,sans-serif;padding:6px 12px;cursor:pointer}
+.m-bt button.largo{font-size:12.5px;padding:8px 12px}.m-bt button.on{background:var(--sol);color:#0d0f2b}
+.m-eu{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle,#ffb54766,#ffb54700 70%);display:grid;place-items:center}
+.m-eu i{width:20px;height:20px;border-radius:50%;background:#ffb547;border:3px solid #fff;box-shadow:0 1px 4px #0007}
+.m-dest{width:30px;height:40px;background:#ff7a59;clip-path:path('M15 40C6 26 0 21 0 15A15 15 0 0 1 30 15C30 21 24 26 15 40Z');position:relative}
+.m-dest:after{content:'';position:absolute;left:9.5px;top:9.5px;width:11px;height:11px;border-radius:50%;background:#fff}
+.seletor{position:fixed;inset:0}
+.seletor .s-topo{position:absolute;z-index:500;top:calc(env(safe-area-inset-top) + 12px);left:12px;right:12px;display:flex;gap:8px}
+.seletor .s-topo input{flex:1;background:#10163af0}
+.seletor .s-dica{position:absolute;z-index:500;top:calc(env(safe-area-inset-top) + 72px);left:12px;right:12px;text-align:center;background:#10163acc;border-radius:12px;padding:8px;font-size:13px}
+.seletor .s-mira{position:absolute;z-index:500;left:50%;top:50%;transform:translate(-50%,-100%);font-size:40px;pointer-events:none;line-height:1}
+.seletor .s-baixo{position:absolute;z-index:500;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 16px);display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.ponto-mapa{display:flex;align-items:center;gap:10px;width:100%;margin-top:10px;border:0;border-radius:14px;background:#ffffff0d;color:#fff;padding:11px 12px;text-align:left;font:15px Inter,sans-serif;cursor:pointer}
+.ponto-mapa small{display:block;color:var(--soft);font-size:12px}
+.chip.fav{display:flex;flex-direction:column;align-items:flex-start;background:#ffb54724}.chip.fav small{color:var(--soft);font-size:11px}

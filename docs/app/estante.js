@@ -260,22 +260,63 @@ function cordao(c, x, w, y, t) {
 }
 
 // ---------- montagem ----------
-function arrumar(livros, itens, por) {
+const chaveDe = (it) => (it.l ? 'l:' + it.l.id : 'e:' + it.tipo);
+function arrumar(livros, itens, por, salvas = {}) {
   const chao = DE_PRAT.filter((i) => itens.has(i)); const fila = []; let di = 0;
   livros.forEach((l, i) => { fila.push({ tipo: 'livro', l, s: 1 }); if ((i + 1) % 5 === 0 && di < chao.length) { const tp = chao[di++]; fila.push({ tipo: tp, s: tp === 'costela' || tp === 'gato' ? 2 : 1 }); } });
   while (di < chao.length) { const tp = chao[di++]; fila.push({ tipo: tp, s: tp === 'costela' || tp === 'gato' ? 2 : 1 }); }
-  const res = []; let p = 0, s = 0;
-  for (const it of fila) { if (s + it.s > por) { p++; s = 0; } res.push({ p, s, it }); s += it.s; }
+  const ocup = new Set(); const livre = (p, s, n) => s >= 0 && p >= 0 && s + n <= por && [...Array(n).keys()].every((k) => !ocup.has(p + ':' + (s + k)));
+  const ocupar = (p, s, n) => { for (let k = 0; k < n; k++) ocup.add(p + ':' + (s + k)); };
+  const res = [], resto = [];
+  for (const it of fila) { const sv = salvas[chaveDe(it)]; if (sv && livre(sv[0], sv[1], it.s)) { ocupar(sv[0], sv[1], it.s); res.push({ p: sv[0], s: sv[1], it }); } else resto.push(it); }
+  let p = 0, s = 0;
+  for (const it of resto) { while (!livre(p, s, it.s)) { s++; if (s + it.s > por) { p++; s = 0; } } ocupar(p, s, it.s); res.push({ p, s, it }); s += it.s; }
   return res;
 }
+let estEditando = false;
 /** Desenha a estante num canvas que ocupa a largura do elemento pai. Devolve uma função pra parar a animação. */
-function montarEstante(cv, livros, minPrat = 2) {
+function montarEstante(cv, livros, minPrat = 2, editavel = false) {
   const W = cv.parentElement.clientWidth; const por = Math.max(5, Math.floor((W - 40) / 38));
   const itens = deco.itens(), fundo = deco.fundo(), [, mad, som] = ESTILOS_EST[deco.estilo()], luz = deco.luz();
-  const arr = arrumar(livros, itens, por); const prats = Math.max(minPrat, (arr.length ? arr[arr.length - 1].p : 0) + 1);
+  const arr = arrumar(livros, itens, por, db.get('estPos', {}));
+  const editar = editavel && estEditando;
+  const prats = Math.max(minPrat, Math.max(0, ...arr.map((a) => a.p)) + 1) + (editar ? 1 : 0);
   const teto = itens.has('samambaia') || itens.has('cordao') ? 70 : 0; const H = teto + 16 + prats * 150; const largCont = 40 + por * 38;
   const dpr = devicePixelRatio || 1; cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
   const c = cv.getContext('2d'); const ox = (W - largCont) / 2; let vivo = true; const t0 = performance.now();
+  const baseDe = (p) => teto + 8 + (p + 1) * 150 - 18;
+  const desenhar = (it, x, base, t) => (it.l ? lombada(c, it.l.titulo, x, base, 38) : enfeite(c, it.tipo, x, base, it.s * 38, t));
+  const mao = { a: null, gx: 0, gy: 0, x: 0, y: 0 };
+  const alvoDe = (m) => ({ s: Math.max(0, Math.min(por - m.a.it.s, Math.round((m.x - m.gx - 20) / 38))), p: Math.max(0, Math.min(prats - 1, Math.round((m.y - m.gy - teto - 8 + 18) / 150 - 1))) });
+  if (editar) {
+    cv.style.touchAction = 'none';
+    const ponto = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left - ox, e.clientY - r.top]; };
+    cv.onpointerdown = (e) => {
+      const [x, y] = ponto(e);
+      const a = arr.find((q) => { const x0 = 20 + q.s * 38, b = baseDe(q.p); return x >= x0 && x <= x0 + q.it.s * 38 && y >= b - 125 && y <= b + 6; });
+      if (!a) return; cv.setPointerCapture(e.pointerId);
+      Object.assign(mao, { a, gx: x - (20 + a.s * 38), gy: y - baseDe(a.p), x, y });
+    };
+    cv.onpointermove = (e) => { if (!mao.a) return; const [x, y] = ponto(e); mao.x = x; mao.y = y; };
+    cv.onpointerup = cv.onpointercancel = () => {
+      const a = mao.a; if (!a) return; mao.a = null;
+      let { p, s } = alvoDe({ ...mao, a });
+      if (p === a.p && s === a.s) return;
+      const atual = {}; arr.forEach((q) => { atual[chaveDe(q.it)] = [q.p, q.s]; });
+      const ocup = arr.filter((q) => q !== a && q.p === p && q.s < s + a.it.s && q.s + q.it.s > s);
+      if (ocup.length && ocup.every((q) => q.s >= s && q.s + q.it.s <= s + a.it.s)) {
+        ocup.forEach((q) => { atual[chaveDe(q.it)] = [a.p, a.s + (q.s - s)]; });
+      } else if (ocup.length) {
+        // não dá pra trocar: vai pro espaço livre mais perto nessa prateleira
+        const n = a.it.s, livreEm = (ss) => ss >= 0 && ss + n <= por && !arr.some((q) => q !== a && q.p === p && q.s < ss + n && q.s + q.it.s > ss);
+        let achou = -1; for (let dd = 1; dd < por && achou < 0; dd++) { if (livreEm(s - dd)) achou = s - dd; else if (livreEm(s + dd)) achou = s + dd; }
+        if (achou < 0) { toast('Essa prateleira está cheia'); return; }
+        s = achou;
+      }
+      atual[chaveDe(a.it)] = [p, s];
+      db.set('estPos', atual); telaEstanteManter();
+    };
+  }
   const quadro = () => {
     if (!vivo || !cv.isConnected) return; const t = (performance.now() - t0) / 1000;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.translate(ox, 0);
@@ -290,7 +331,14 @@ function montarEstante(cv, livros, minPrat = 2) {
       const base = teto + 8 + (p + 1) * 150 - 18;
       if (luz) { oval(c, 0, base - 140, largCont, 160, rad(c, largCont / 2, base - 70, largCont * 0.5, ['rgba(255,210,122,.22)', 'rgba(255,210,122,0)'])); }
       tabua(c, 8, base, largCont - 16, mad, som, p + 1);
-      arr.filter((a) => a.p === p).forEach((a) => { const x = 20 + a.s * 38; a.it.l ? lombada(c, a.it.l.titulo, x, base, 38) : enfeite(c, a.it.tipo, x, base, a.it.s * 38, t); });
+      if (editar) for (let sl = 0; sl < por; sl++) rrE(c, 20 + sl * 38 + 2, base - 4, 34, 3, 1.5, 'rgba(255,255,255,.07)');
+      arr.filter((a) => a.p === p && a !== mao.a).forEach((a) => desenhar(a.it, 20 + a.s * 38, base, t));
+    }
+    if (mao.a) {
+      const alvo = alvoDe(mao); const b = baseDe(alvo.p);
+      rrE(c, 20 + alvo.s * 38, b - 120, mao.a.it.s * 38, 120, 8, 'rgba(255,181,71,.18)');
+      c.strokeStyle = 'rgba(255,181,71,.85)'; c.lineWidth = 1.5; c.beginPath(); c.roundRect(20 + alvo.s * 38, b - 120, mao.a.it.s * 38, 120, 8); c.stroke();
+      c.save(); c.translate(mao.x, mao.y); c.scale(1.08, 1.08); c.translate(-mao.x, -mao.y); desenhar(mao.a.it, mao.x - mao.gx, mao.y - mao.gy, t); c.restore();
     }
     if (itens.has('hera')) { const b0 = teto + 8 + 150 - 18; hera(c, largCont - 70, b0 + 8, t); if (prats > 1) hera(c, 30, b0 + 158, t + 2); }
     if (itens.has('samambaia')) { samambaia(c, largCont * 0.18, 8, t); samambaia(c, largCont * 0.82, 8, t + 1.5); }
@@ -306,9 +354,12 @@ function telaEstante() {
   const marca = (id, n) => (plus || GRATIS_EST.has(id) ? n : n + ' ✦');
   const it = deco.itens(), fu = deco.fundo(), es = deco.estilo();
   const s = abrirSobre(`
-    <div class="cabec"><button class="voltar" id="volta" aria-label="Voltar">‹</button><div><h1 style="margin:0">Minha estante</h1><span class="mini">${livros.length} ${livros.length === 1 ? 'livro terminado' : 'livros terminados'}</span></div></div>
+    <div class="cabec"><button class="voltar" id="volta" aria-label="Voltar">‹</button><div class="cresce"><h1 style="margin:0">Minha estante</h1><span class="mini">${livros.length} ${livros.length === 1 ? 'livro terminado' : 'livros terminados'}</span></div>
+      <button class="chip ${estEditando ? 'on' : ''}" id="estArrumar">${estEditando ? '✓ Pronto' : '✋ Arrumar'}</button></div>
     <div class="pilha">
-      <div style="border-radius:24px;overflow:hidden"><canvas id="estCv"></canvas></div>
+      ${estEditando ? '<p class="mini" style="color:var(--sol);margin:0">Arraste livros, plantas, enfeites e o gatinho pra onde quiser.</p>' : ''}
+      <div style="border-radius:24px;overflow:hidden;${estEditando ? 'outline:2px solid #ffb547b3' : ''}"><canvas id="estCv"></canvas></div>
+      ${estEditando ? '<button class="chip" id="estAuto">↺ Arrumar tudo sozinho</button>' : ''}
       ${livros.length ? '' : '<p class="mini">Quando terminar um livro, ele vem morar aqui.</p>'}
       <h2>Decorar a estante</h2>
       ${plus ? '' : '<div class="plus" id="estPlus"><b style="color:var(--sol)">✦</b><span class="cresce">Algumas decorações já são suas. As marcadas com ✦ vêm com o Plus</span></div>'}
@@ -320,8 +371,10 @@ function telaEstante() {
       <span class="mini">Roupinha</span>${chips(ROUPAS.map(([id, n]) => [id, plus || GATO_GRATIS.has(id) ? n : n + ' ✦']), db.get('gatoRoupa', 'nada'), 'roupa')}` : ''}
       ${troca('estLuz', 'Luz quente ✦', null, deco.luz())}
     </div>`);
-  montarEstante($('#estCv', s), livros, 3);
-  $('#volta', s).onclick = fecharSobre;
+  montarEstante($('#estCv', s), livros, 3, true);
+  $('#estArrumar', s).onclick = () => { estEditando = !estEditando; telaEstanteManter(); };
+  const auto = $('#estAuto', s); if (auto) auto.onclick = () => { db.set('estPos', {}); telaEstanteManter(); };
+  $('#volta', s).onclick = () => { estEditando = false; fecharSobre(); };
   const pl = $('#estPlus', s); if (pl) pl.onclick = telaPlus;
   s.querySelectorAll('[data-est]').forEach((b) => b.onclick = () => { if (+b.dataset.est && !plus) return pedirPlus('As madeiras são do Plus'); db.set('estEstilo', +b.dataset.est); telaEstante(); });
   s.querySelectorAll('[data-fundo]').forEach((b) => b.onclick = () => { const id = b.dataset.fundo; if (!plus && !GRATIS_EST.has(id)) return pedirPlus('Esse fundo é do Plus'); db.set('estFundo', id); telaEstante(); });
@@ -334,3 +387,5 @@ function telaEstante() {
   s.querySelectorAll('[data-roupa]').forEach((b) => b.onclick = () => { if (!plus) return pedirPlus('As roupinhas são do Plus'); db.set('gatoRoupa', b.dataset.roupa); const y = s.scrollTop; telaEstante(); $('#sobre').scrollTop = y; });
   $('#estLuz', s).onclick = () => { if (!plus) return pedirPlus('A luz quente é do Plus'); db.set('estLuz', !db.get('estLuz', true)); const y = s.scrollTop; telaEstante(); $('#sobre').scrollTop = y; };
 }
+
+function telaEstanteManter() { const y = $('#sobre').scrollTop; telaEstante(); $('#sobre').scrollTop = y; }

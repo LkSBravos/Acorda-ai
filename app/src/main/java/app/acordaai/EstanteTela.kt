@@ -180,17 +180,22 @@ fun TelaEstante(fechar: () -> Unit) {
                     return
                 }
                 val n = a.item.slots
-                val s = (((a.dedo.x - a.pegaX) - 20 * dens) / slot).roundToInt().coerceIn(0, POR_PRAT - n)
+                var s = (((a.dedo.x - a.pegaX) - 20 * dens) / slot).roundToInt().coerceIn(0, POR_PRAT - n)
                 val p = ((a.dedo.y - a.pegaY - teto - 8 * dens + 18 * dens) / (150 * dens) - 1).roundToInt().coerceIn(0, prateleiras - 1)
                 val atual = arrumacao.associate { it.item.chave to (it.prateleira to it.slot) }.toMutableMap()
                 val velho = atual[a.chave] ?: return
                 if (velho == p to s) return
                 val ocupantes = arrumacao.filter { o -> o.item.chave != a.chave && o.prateleira == p && o.slot < s + n && o.slot + o.item.slots > s }
-                if (ocupantes.isNotEmpty()) {
-                    // só troca se quem está lá cabe inteiro no espaço que vai ficar vazio
-                    val cabe = ocupantes.all { it.slot >= s && it.slot + it.item.slots <= s + n }
-                    if (!cabe) { ErroBus.msg.value = "Não coube aí. Tente um espaço do mesmo tamanho."; return }
+                if (ocupantes.isNotEmpty() && ocupantes.all { it.slot >= s && it.slot + it.item.slots <= s + n }) {
+                    // troca: quem está lá vai pro lugar que ficou vazio
                     ocupantes.forEach { o -> atual[o.item.chave] = velho.first to velho.second + (o.slot - s) }
+                } else if (ocupantes.isNotEmpty()) {
+                    // não dá pra trocar: vai pro espaço livre mais perto nessa prateleira
+                    fun livreEm(ss: Int) = ss >= 0 && ss + n <= POR_PRAT && arrumacao.none { o -> o.item.chave != a.chave && o.prateleira == p && o.slot < ss + n && o.slot + o.item.slots > ss }
+                    var achou = -1; var dd = 1
+                    while (dd < POR_PRAT && achou < 0) { if (livreEm(s - dd)) achou = s - dd else if (livreEm(s + dd)) achou = s + dd; dd++ }
+                    if (achou < 0) { ErroBus.msg.value = "Essa prateleira está cheia"; return }
+                    s = achou
                 }
                 atual[a.chave] = p to s
                 salvas = atual; DecoEstante.salvarPosicoes(ctx, atual)

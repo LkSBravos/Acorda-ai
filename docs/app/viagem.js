@@ -62,10 +62,16 @@ function telaConfigViagem() {
   const rk = $('#rkm'); if (rk) rk.onchange = () => salvar({ ...modo, km: +rk.value });
   const caixa = $('#dest');
   if (destino) {
-    caixa.innerHTML = `<div class="destino"><div class="cresce"><strong>${esc(destino.n)}</strong><span class="mini">${esc(destino.u)}</span></div><button class="voltar" id="trocar" aria-label="Trocar destino">✕</button></div>`;
+    const ponto = destino.n.includes(' · ');
+    caixa.innerHTML = `<div class="destino"><div class="cresce"><strong>${esc(destino.n.split(' · ')[0])}</strong><span class="mini">${esc(ponto ? destino.n.split(' · ')[1] + ' - ' + destino.u : destino.u)}</span></div><button class="voltar" id="favEste" aria-label="Salvar nos favoritos">⭐</button><button class="voltar" id="trocar" aria-label="Trocar destino">✕</button></div>`;
     $('#trocar').onclick = () => { db.set('destino', null); telaConfigViagem(); };
+    $('#favEste').onclick = () => salvarFavorito(destino);
   } else {
-    caixa.innerHTML = `<input type="text" id="busca" placeholder="Digite a cidade de destino" autocomplete="off"><div id="res"></div>`;
+    caixa.innerHTML = `${htmlFavoritos()}<input type="text" id="busca" placeholder="Digite a cidade de destino" autocomplete="off"><div id="res"></div>
+      <button class="ponto-mapa" id="pontoMapa"><span>🗺️</span><span class="cresce"><b>Escolher um ponto no mapa</b><small>Bairro, rua, rodoviária, a casa de alguém…</small></span><b style="color:var(--sol)">›</b></button>`;
+    const usar = (dd) => { db.set('destino', dd); telaConfigViagem(); };
+    ligarFavoritos(usar);
+    $('#pontoMapa').onclick = () => escolherNoMapa(usar);
     const busca = $('#busca'), res = $('#res');
     busca.oninput = async () => {
       const q = norm(busca.value); if (q.length < 2) { res.innerHTML = ''; return; }
@@ -87,7 +93,7 @@ async function iniciarViagem() {
   if (!navigator.geolocation) return toast('Seu navegador não tem GPS');
   audio(); // libera o som (precisa ser dentro do toque)
   await carregarCidades();
-  Object.assign(V, { ativa: true, hist: [], dist: null, ini: null, eta: null, vel: null, cidade: null, alarme: false, semSinal: false, ultimo: Date.now(), ultCidade: 0, avisou: false });
+  Object.assign(V, { ativa: true, hist: [], dist: null, ini: null, eta: null, vel: null, cidade: null, alarme: false, semSinal: false, ultimo: Date.now(), ultCidade: 0, avisou: false, pos: null, rota: [] });
   await pedirTelaLigada();
   V.watch = navigator.geolocation.watchPosition(posicao, (e) => { if (e.code === 1) { toast('Permita a localização pro Acorda Aí'); encerrarViagem(); } }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
   V.relogio = setInterval(() => { V.semSinal = Date.now() - V.ultimo > 120000; if (abaAtual === 'viagem') atualizarViagem(); }, 5000);
@@ -111,6 +117,8 @@ function posicao(p) {
   const { latitude: la, longitude: lo, accuracy: acc, speed } = p.coords;
   const agora = Date.now(); V.ultimo = agora; V.semSinal = false;
   if (acc < 150) { V.hist.push([agora, la, lo]); while (V.hist.length > 2 && agora - V.hist[0][0] > 15 * 60000) V.hist.shift(); }
+  V.pos = [la, lo];
+  const ult = V.rota[V.rota.length - 1]; if (!ult || km(ult[0], ult[1], la, lo) > 0.08) V.rota.push([la, lo]);
   const dist = km(la, lo, d.la, d.lo); if (V.ini == null) V.ini = dist; V.dist = dist;
   const estrada = dist < 2 ? dist : dist * 1.25;
   let vel = null;
@@ -141,8 +149,10 @@ function telaEmViagem() {
       <div id="veta">Procurando sinal de GPS…</div>
     </div>
     <div class="grade"><div class="bloquinho"><small>Cidade atual</small><b id="vcid">…</b></div><div class="bloquinho"><small>Média</small><b id="vvel">--</b></div><div class="bloquinho"><small>GPS</small><b id="vgps">buscando</b></div></div>
+    ${htmlMapaViagem()}
     <div id="vacao"></div>
   </div>`;
+  ligarMapaViagem();
   atualizarViagem();
 }
 function atualizarViagem() {
@@ -157,6 +167,7 @@ function atualizarViagem() {
   $('#vvel').textContent = V.vel ? Math.round(V.vel) + ' km/h' : '--';
   $('#vgps').textContent = V.semSinal ? 'sem sinal' : V.dist == null ? 'buscando' : 'ok';
   $('#vgps').style.color = V.semSinal ? 'var(--verm)' : V.dist == null ? 'var(--sol)' : 'var(--verde)';
+  atualizarMapaViagem(false);
   const acao = $('#vacao');
   const quer = V.alarme ? 'alarme' : 'normal';
   if (acao.dataset.m !== quer) {
