@@ -30,6 +30,23 @@ val PLANTAS_ESTANTE = listOf(
     "samambaia" to "Samambaia pendurada", "hera" to "Hera pendente"
 )
 
+private fun c(vararg h: Long) = h.map { Color(it) }
+/** Cores de cada planta (nome da cor → cores usadas no desenho). A primeira é a padrão. */
+val VARIANTES: Map<String, List<Pair<String, List<Color>>>> = mapOf(
+    "suculenta" to listOf("Verde-água" to c(0xFFA8D8C0, 0xFF5E9E86), "Roxa" to c(0xFFC9A8E0, 0xFF7E5EA8), "Rosada" to c(0xFFF2C4C4, 0xFFC9787E)),
+    "cacto" to listOf("Flor rosa" to c(0xFFFF7EB3, 0xFFFFC2DA), "Flor amarela" to c(0xFFFFD23F, 0xFFFFF1A8), "Flor vermelha" to c(0xFFE63946, 0xFFFF9AA2)),
+    "violeta" to listOf("Roxa" to c(0xFF9B5DE5, 0xFFFFD23F), "Rosa" to c(0xFFFF7EB3, 0xFFFFE08A), "Branca" to c(0xFFF4F0FF, 0xFFFFD23F), "Azul" to c(0xFF5E7CE2, 0xFFFFE08A)),
+    "orquidea" to listOf("Rosa" to c(0xFFFFB3D9, 0xFFE05FA8, 0xFF8E2C6B), "Branca" to c(0xFFFFFFFF, 0xFFE8DDF0, 0xFFB0508E), "Roxa" to c(0xFFD6A8FF, 0xFF8E44C9, 0xFF4A1F6E), "Amarela" to c(0xFFFFF1A8, 0xFFF5C842, 0xFFB0508E)),
+    "girassol" to listOf("Amarelo" to c(0xFFFFE066, 0xFFF5A623), "Laranja" to c(0xFFFFB347, 0xFFE0701F), "Vermelho" to c(0xFFE8654A, 0xFFA8321E)),
+    "anturio" to listOf("Vermelho" to c(0xFFFF7B85, 0xFFE63946), "Rosa" to c(0xFFFFB3C8, 0xFFE86A93), "Branco" to c(0xFFFFFFFF, 0xFFE2E2EA)),
+    "lavanda" to listOf("Lilás" to c(0xFF9B7FE0, 0xFFB9A3F0), "Branca" to c(0xFFF2F0FA, 0xFFDAD5EA), "Rosa" to c(0xFFE88BC4, 0xFFF5B8DC)),
+    "tulipas" to listOf("Misturadas" to c(0xFFFF5E78, 0xFFFFC93C, 0xFFFF8C42), "Vermelhas" to c(0xFFE63946, 0xFFD62839, 0xFFFF5E78), "Amarelas" to c(0xFFFFC93C, 0xFFFFE066, 0xFFF5A623), "Rosas" to c(0xFFFF8FB8, 0xFFFFB3D1, 0xFFE86A93))
+)
+fun coresDe(tipo: String, v: Int): List<Color> {
+    val l = VARIANTES[tipo] ?: return listOf(Color.White, Color.White, Color.White)
+    return l[v.coerceIn(0, l.size - 1)].second.let { it + List(3 - minOf(3, it.size)) { _ -> it.last() } }
+}
+
 /** O que qualquer pessoa pode usar sem o Plus. */
 val GRATIS_ESTANTE = setOf("madeira", "listrado", "suculenta", "cacto", "violeta", "xicara", "aparador")
 val OBJETOS_ESTANTE = listOf(
@@ -50,6 +67,33 @@ object DecoEstante {
         val padrao = if (sp(ctx).getBoolean("plantas", true)) "suculenta,costela" else ""
         return (sp(ctx).getString("itens", padrao) ?: "").split(",").filter { it.isNotBlank() }.toSet()
     }
+    fun variante(ctx: Context, tipo: String) = sp(ctx).getInt("cor:$tipo", 0)
+    fun setVariante(ctx: Context, tipo: String, v: Int) = sp(ctx).edit().putInt("cor:$tipo", v).apply()
+    fun pelagem(ctx: Context) = sp(ctx).getString("pelagem", "laranja") ?: "laranja"
+    fun setPelagem(ctx: Context, v: String) = sp(ctx).edit().putString("pelagem", v).apply()
+    fun roupa(ctx: Context) = sp(ctx).getString("roupa", "nada") ?: "nada"
+    fun setRoupa(ctx: Context, v: String) = sp(ctx).edit().putString("roupa", v).apply()
+
+    /** Onde a pessoa colocou cada coisa: chave → (prateleira, espaço). */
+    fun posicoes(ctx: Context): Map<String, Pair<Int, Int>> = try {
+        val o = org.json.JSONObject(sp(ctx).getString("posicoes", "{}") ?: "{}")
+        o.keys().asSequence().associateWith { k -> o.getString(k).split(",").let { it[0].toInt() to it[1].toInt() } }
+    } catch (_: Exception) { emptyMap() }
+    fun salvarPosicoes(ctx: Context, m: Map<String, Pair<Int, Int>>) {
+        val o = org.json.JSONObject(); m.forEach { (k, v) -> o.put(k, "${v.first},${v.second}") }
+        sp(ctx).edit().putString("posicoes", o.toString()).apply()
+    }
+    /** Pendurados: chave → (prateleira ou -1 pro teto, posição horizontal de 0 a 1). */
+    fun pendurados(ctx: Context): Map<String, Pair<Int, Float>> = try {
+        val o = org.json.JSONObject(sp(ctx).getString("pendurados", "{}") ?: "{}")
+        o.keys().asSequence().associateWith { k -> o.getString(k).split(",").let { it[0].toInt() to it[1].toFloat() } }
+    } catch (_: Exception) { emptyMap() }
+    fun salvarPendurados(ctx: Context, m: Map<String, Pair<Int, Float>>) {
+        val o = org.json.JSONObject(); m.forEach { (k, v) -> o.put(k, "${v.first},${v.second}") }
+        sp(ctx).edit().putString("pendurados", o.toString()).apply()
+    }
+    fun arrumarDeNovo(ctx: Context) = sp(ctx).edit().remove("posicoes").remove("pendurados").apply()
+
     fun alternar(ctx: Context, id: String) {
         val s = itens(ctx).toMutableSet(); if (!s.add(id)) s.remove(id)
         sp(ctx).edit().putString("itens", s.joinToString(",")).apply()
@@ -58,11 +102,16 @@ object DecoEstante {
 
 // ======================= arrumação =======================
 
-data class ItemEstante(val tipo: String, val livro: Livro?, val slots: Int)
+data class ItemEstante(val tipo: String, val livro: Livro?, val slots: Int) {
+    val chave: String get() = livro?.let { "l:" + it.id } ?: "e:$tipo"
+}
 data class Posicao(val prateleira: Int, val slot: Int, val item: ItemEstante)
 
-/** Coloca livros e enfeites nas prateleiras (12 espaços cada), intercalando os enfeites entre os livros. */
-fun arrumarEstante(livros: List<Livro>, enfeites: Set<String>, porPrateleira: Int): List<Posicao> {
+/**
+ * Coloca livros e enfeites nas prateleiras. Quem tem lugar salvo (a pessoa arrastou) fica lá;
+ * o resto ocupa os espaços livres, com os enfeites intercalados entre os livros.
+ */
+fun arrumarEstante(livros: List<Livro>, enfeites: Set<String>, porPrateleira: Int, salvas: Map<String, Pair<Int, Int>> = emptyMap()): List<Posicao> {
     val chao = DE_PRATELEIRA.filter { it in enfeites }
     val fila = ArrayList<ItemEstante>()
     var di = 0
@@ -71,11 +120,19 @@ fun arrumarEstante(livros: List<Livro>, enfeites: Set<String>, porPrateleira: In
         if ((i + 1) % 5 == 0 && di < chao.size) { fila += ItemEstante(chao[di], null, largura(chao[di])); di++ }
     }
     while (di < chao.size) { fila += ItemEstante(chao[di], null, largura(chao[di])); di++ }
+    val ocupado = HashSet<Pair<Int, Int>>()
+    fun livre(p: Int, s: Int, n: Int) = s >= 0 && s + n <= porPrateleira && p >= 0 && (0 until n).none { (p to s + it) in ocupado }
+    fun ocupar(p: Int, s: Int, n: Int) = repeat(n) { ocupado += p to s + it }
     val res = ArrayList<Posicao>()
-    var p = 0; var s = 0
+    val resto = ArrayList<ItemEstante>()
     for (it in fila) {
-        if (s + it.slots > porPrateleira) { p++; s = 0 }
-        res += Posicao(p, s, it); s += it.slots
+        val sv = salvas[it.chave]
+        if (sv != null && livre(sv.first, sv.second, it.slots)) { ocupar(sv.first, sv.second, it.slots); res += Posicao(sv.first, sv.second, it) } else resto += it
+    }
+    var p = 0; var s = 0
+    for (it in resto) {
+        while (!livre(p, s, it.slots)) { s++; if (s + it.slots > porPrateleira) { p++; s = 0 } }
+        ocupar(p, s, it.slots); res += Posicao(p, s, it); s += it.slots
     }
     return res
 }
@@ -177,8 +234,9 @@ private fun DrawScope.folhaOval(c: Offset, ang: Float, comp: Float, larg: Float,
 }
 
 /** Desenha um enfeite apoiado na prateleira. [w] = largura disponível. [t] = tempo (pra vela e luzes). */
-fun DrawScope.enfeite(tipo: String, x: Float, base: Float, w: Float, d: Float, t: Float) {
+fun DrawScope.enfeite(tipo: String, x: Float, base: Float, w: Float, d: Float, t: Float, v: Int = 0, pel: String = "laranja", roupa: String = "nada") {
     val cx = x + w / 2
+    val V = coresDe(tipo, v)
     val terracota = Color(0xFFE07A5F); val terracotaClara = Color(0xFFF09A80)
     val v1 = Color(0xFF7EF0BE); val v2 = Color(0xFF2F9E67); val v3 = Color(0xFF1F7A50)
     when (tipo) {
@@ -187,7 +245,7 @@ fun DrawScope.enfeite(tipo: String, x: Float, base: Float, w: Float, d: Float, t
             val c = Offset(cx, base - 16 * d)
             for (k in 0 until 9) {
                 val a = -80f + k * 20f
-                folhaOval(c, a, (12 + (k % 3) * 3) * d, 6 * d, Color(0xFFA8D8C0), Color(0xFF5E9E86), d)
+                folhaOval(c, a, (12 + (k % 3) * 3) * d, 6 * d, V[0], V[1], d)
             }
             drawCircle(Color(0xFFCFF0DF), 3 * d, c)
         }
@@ -201,7 +259,7 @@ fun DrawScope.enfeite(tipo: String, x: Float, base: Float, w: Float, d: Float, t
             drawRoundRect(corpo, Offset(cx + 8 * d, b - 42 * d), Size(8 * d, 20 * d), CornerRadius(4 * d))
             drawRoundRect(corpo, Offset(cx + 5 * d, b - 26 * d), Size(7 * d, 6 * d))
             for (k in 0 until 10) drawCircle(Color.White.copy(alpha = 0.7f), 0.7f * d, Offset(cx - 4 * d + (k % 3) * 4 * d, b - 46 * d + k * 4.5f * d))
-            drawCircle(Color(0xFFFF7EB3), 3.5f * d, Offset(cx, b - 51 * d)); drawCircle(Color(0xFFFFC2DA), 1.5f * d, Offset(cx, b - 51 * d))
+            drawCircle(V[0], 3.5f * d, Offset(cx, b - 51 * d)); drawCircle(V[1], 1.5f * d, Offset(cx, b - 51 * d))
         }
         "costela" -> {
             vaso(cx - 14 * d, base, 28 * d, 20 * d, Color(0xFF3A4A6E), Color(0xFF5A6E9E), d)
@@ -240,8 +298,8 @@ fun DrawScope.enfeite(tipo: String, x: Float, base: Float, w: Float, d: Float, t
             for (k in 0 until 7) { val a = -75f + k * 25f; folhaOval(c, a, 11 * d, 9 * d, Color(0xFF2F7A50), Color(0xFF4FAF7E), d) }
             listOf(-6f to -20f, 0f to -24f, 6f to -20f, -3f to -16f, 4f to -15f).forEach { (dx, dy) ->
                 val fc = Offset(cx + dx * d, base + dy * d)
-                for (p in 0 until 5) { val a = p * 72.0 * PI / 180; drawCircle(Color(0xFF9B5DE5), 2.3f * d, Offset(fc.x + cos(a).toFloat() * 2.2f * d, fc.y + sin(a).toFloat() * 2.2f * d)) }
-                drawCircle(Color(0xFFFFD23F), 1.1f * d, fc)
+                for (p in 0 until 5) { val a = p * 72.0 * PI / 180; drawCircle(V[0], 2.3f * d, Offset(fc.x + cos(a).toFloat() * 2.2f * d, fc.y + sin(a).toFloat() * 2.2f * d)) }
+                drawCircle(V[1], 1.1f * d, fc)
             }
         }
         "orquidea" -> {
@@ -253,8 +311,8 @@ fun DrawScope.enfeite(tipo: String, x: Float, base: Float, w: Float, d: Float, t
             drawPath(haste, Color(0xFF6B8A3A), style = Stroke(1.4f * d))
             listOf(Offset(cx + 1 * d, b - 40 * d), Offset(cx + 7 * d, b - 54 * d), Offset(cx + 17 * d, b - 58 * d)).forEachIndexed { i, fc ->
                 val r = (7.5f - i) * d
-                for (p in 0 until 5) rotate(p * 72f + 18f, fc) { drawOval(Brush.verticalGradient(listOf(Color(0xFFFFB3D9), Color(0xFFE05FA8)), startY = fc.y - r, endY = fc.y), Offset(fc.x - r * 0.38f, fc.y - r), Size(r * 0.76f, r)) }
-                drawCircle(Color(0xFF8E2C6B), r * 0.32f, fc); drawCircle(Color(0xFFFFE08A), r * 0.14f, fc)
+                for (p in 0 until 5) rotate(p * 72f + 18f, fc) { drawOval(Brush.verticalGradient(listOf(V[0], V[1]), startY = fc.y - r, endY = fc.y), Offset(fc.x - r * 0.38f, fc.y - r), Size(r * 0.76f, r)) }
+                drawCircle(V[2], r * 0.32f, fc); drawCircle(Color(0xFFFFE08A), r * 0.14f, fc)
             }
         }
         "girassol" -> {
@@ -264,7 +322,7 @@ fun DrawScope.enfeite(tipo: String, x: Float, base: Float, w: Float, d: Float, t
             folhaOval(Offset(cx, b - 18 * d), -55f, 15 * d, 9 * d, Color(0xFF2F7A50), Color(0xFF5EC98A), d)
             folhaOval(Offset(cx, b - 30 * d), 55f, 13 * d, 8 * d, Color(0xFF2F7A50), Color(0xFF5EC98A), d)
             val fc = Offset(cx + 1 * d, b - 62 * d)
-            for (p in 0 until 14) rotate(p * 360f / 14, fc) { drawOval(Brush.verticalGradient(listOf(Color(0xFFFFE066), Color(0xFFF5A623)), startY = fc.y - 15 * d, endY = fc.y), Offset(fc.x - 2.6f * d, fc.y - 15 * d), Size(5.2f * d, 10 * d)) }
+            for (p in 0 until 14) rotate(p * 360f / 14, fc) { drawOval(Brush.verticalGradient(listOf(V[0], V[1]), startY = fc.y - 15 * d, endY = fc.y), Offset(fc.x - 2.6f * d, fc.y - 15 * d), Size(5.2f * d, 10 * d)) }
             drawCircle(Brush.radialGradient(listOf(Color(0xFF8A5A2B), Color(0xFF4A2A12)), center = fc, radius = 7 * d), 6.5f * d, fc)
             for (k in 0 until 8) drawCircle(Color(0xFF2A1608), 0.6f * d, Offset(fc.x + cos(k * 0.8).toFloat() * 3.5f * d, fc.y + sin(k * 0.8).toFloat() * 3.5f * d))
         }
@@ -275,8 +333,8 @@ fun DrawScope.enfeite(tipo: String, x: Float, base: Float, w: Float, d: Float, t
                 drawLine(Color(0xFF3F8F4A), Offset(cx, b), Offset(cx, b - comp * d), 1.3f * d) } }
             listOf(Offset(cx - 13 * d, b - 28 * d), Offset(cx + 12 * d, b - 32 * d), Offset(cx - 2 * d, b - 42 * d)).forEachIndexed { i, fc ->
                 val r = (10 - i) * d
-                val cor = if (i == 1) Color(0xFF2F9E67) else Color(0xFFE63946)
-                val cor2 = if (i == 1) Color(0xFF7EF0BE) else Color(0xFFFF7B85)
+                val cor = if (i == 1) Color(0xFF2F9E67) else V[1]
+                val cor2 = if (i == 1) Color(0xFF7EF0BE) else V[0]
                 val cor3 = Path().apply { moveTo(fc.x, fc.y + r); cubicTo(fc.x - r * 1.3f, fc.y, fc.x - r, fc.y - r, fc.x, fc.y - r * 0.5f); cubicTo(fc.x + r, fc.y - r, fc.x + r * 1.3f, fc.y, fc.x, fc.y + r); close() }
                 drawPath(cor3, Brush.linearGradient(listOf(cor2, cor), start = Offset(fc.x - r, fc.y - r), end = Offset(fc.x + r, fc.y + r)))
                 if (i != 1) { drawLine(Color(0xFFFFE08A), Offset(fc.x, fc.y), Offset(fc.x + 3 * d, fc.y - 7 * d), 2.2f * d, StrokeCap.Round) }
@@ -290,14 +348,14 @@ fun DrawScope.enfeite(tipo: String, x: Float, base: Float, w: Float, d: Float, t
                 rotate(a, Offset(cx, b)) {
                     val h = (44 + (k * 7) % 14) * d
                     drawLine(Color(0xFF6B8A5A), Offset(cx, b), Offset(cx, b - h), 1 * d)
-                    for (j in 0 until 7) drawOval(if (j % 2 == 0) Color(0xFF9B7FE0) else Color(0xFFB9A3F0), Offset(cx - 2.2f * d, b - h + j * 2.8f * d), Size(4.4f * d, 3.4f * d))
+                    for (j in 0 until 7) drawOval(if (j % 2 == 0) V[0] else V[1], Offset(cx - 2.2f * d, b - h + j * 2.8f * d), Size(4.4f * d, 3.4f * d))
                 }
             }
         }
         "tulipas" -> {
             vaso(cx - 9 * d, base, 18 * d, 22 * d, Color(0xFF7CC4F0).copy(alpha = 0.85f), Color(0xFFCFF0FF), d)
             val b = base - 22 * d
-            listOf(Triple(-8f, 42f, Color(0xFFFF5E78)), Triple(0f, 50f, Color(0xFFFFC93C)), Triple(8f, 44f, Color(0xFFFF8C42))).forEach { (a, h, cor) ->
+            listOf(Triple(-8f, 42f, V[0]), Triple(0f, 50f, V[1]), Triple(8f, 44f, V[2])).forEach { (a, h, cor) ->
                 rotate(a, Offset(cx, b)) {
                     drawLine(Color(0xFF3F8F4A), Offset(cx, b + 18 * d), Offset(cx, b - h * d + 6 * d), 1.6f * d)
                     val top = b - h * d
@@ -350,26 +408,7 @@ fun DrawScope.enfeite(tipo: String, x: Float, base: Float, w: Float, d: Float, t
                 drawPath(v, Color.White.copy(alpha = 0.35f * (1 - f)), style = Stroke(1.4f * d, cap = StrokeCap.Round))
             }
         }
-        "gato" -> {
-            drawOval(Color.Black.copy(alpha = 0.3f), Offset(x + 4 * d, base - 3 * d), Size(w - 8 * d, 6 * d))
-            val pelo = Color(0xFFFFA55A); val pEsc = Color(0xFFD47A35)
-            val resp = 1f + 0.03f * sin(t * 3f)
-            drawOval(Brush.verticalGradient(listOf(pelo, pEsc), startY = base - 24 * d * resp, endY = base), Offset(x + 6 * d, base - 24 * d * resp), Size(w - 18 * d, 24 * d * resp))
-            for (k in 0..2) drawArc(pEsc, 200f, 80f, false, Offset(x + 14 * d + k * 9 * d, base - 22 * d), Size(12 * d, 14 * d), style = Stroke(2 * d, cap = StrokeCap.Round))
-            val cab = Offset(x + w - 16 * d, base - 12 * d)
-            drawCircle(Brush.radialGradient(listOf(pelo, pEsc), center = cab, radius = 12 * d), 10 * d, cab)
-            listOf(-1f, 1f).forEach { sx ->
-                val o = Path().apply { moveTo(cab.x + sx * 3 * d, cab.y - 7 * d); lineTo(cab.x + sx * 9 * d, cab.y - 15 * d); lineTo(cab.x + sx * 10 * d, cab.y - 4 * d); close() }
-                drawPath(o, pelo)
-            }
-            drawArc(Color(0xFF3A2A22), 20f, 140f, false, Offset(cab.x - 6 * d, cab.y - 3 * d), Size(5 * d, 4 * d), style = Stroke(1.2f * d))
-            drawArc(Color(0xFF3A2A22), 20f, 140f, false, Offset(cab.x + 1 * d, cab.y - 3 * d), Size(5 * d, 4 * d), style = Stroke(1.2f * d))
-            drawCircle(Color(0xFFFF8FA3), 1.3f * d, Offset(cab.x, cab.y + 3 * d))
-            val rabo = Path().apply { moveTo(x + 8 * d, base - 4 * d); cubicTo(x + 2 * d, base - 2 * d, x + 6 * d, base + 2 * d, x + 22 * d, base - 1 * d) }
-            drawPath(rabo, pEsc, style = Stroke(4.5f * d, cap = StrokeCap.Round))
-            val z = android.graphics.Paint().apply { color = android.graphics.Color.argb(((0.5f + 0.5f * sin(t * 2f)) * 200).toInt(), 255, 255, 255); textSize = 9 * d; isFakeBoldText = true }
-            drawContext.canvas.nativeCanvas.drawText("z", cab.x + 8 * d, cab.y - 16 * d, z)
-        }
+        "gato" -> gatoReal(x, base, w, d, t, pel, roupa)
         "aparador" -> {
             drawOval(Color.Black.copy(alpha = 0.3f), Offset(cx - 9 * d, base - 2.5f * d), Size(18 * d, 5 * d))
             val metal = Brush.horizontalGradient(listOf(Color(0xFF5A5F70), Color(0xFFD0D4E0), Color(0xFF6A7080)), startX = cx - 8 * d, endX = cx + 8 * d)
