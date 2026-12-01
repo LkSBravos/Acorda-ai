@@ -26,7 +26,7 @@ h2{font-size:17px;font-weight:700;margin:0}
 .btn.sec{background:transparent;border:1px solid var(--borda);color:#fff;font-weight:600;font-size:15px;min-height:48px}
 .btn.verm{background:transparent;border:1px solid #ff6b6b99;color:var(--verm);font-weight:600}
 .btn.peq{min-height:40px;font-size:14px;border-radius:14px;width:auto}
-input[type=text],input[type=email],input[type=number],textarea{width:100%;font:16px Inter,sans-serif;color:#fff;background:#10163a;border:1px solid var(--borda);border-radius:14px;padding:13px 14px;outline:none}
+input[type=text],input[type=email],input[type=tel],input[type=number],textarea{width:100%;font:16px Inter,sans-serif;color:#fff;background:#10163a;border:1px solid var(--borda);border-radius:14px;padding:13px 14px;outline:none}
 input:focus,textarea:focus{border-color:var(--sol)}
 .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
 .chip{flex:none;border:1px solid var(--borda);background:transparent;color:#fff;border-radius:12px;padding:8px 13px;font:600 13.5px Inter,sans-serif;cursor:pointer}

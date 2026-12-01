@@ -184,7 +184,7 @@ fun TelaEstante(fechar: () -> Unit) {
                     if ("hera" in itensUsados) {
                         val b0 = teto + 8 * d + 150 * d - 18 * d
                         hera(largCont - 70 * d, b0 + 8 * d, d, t)
-                        if (prateleiras > 2) hera(30 * d, b0 + 2 * 150 * d + 8 * d, d, t + 2f)
+                        if (prateleiras > 1) hera(30 * d, b0 + 150 * d + 8 * d, d, t + 2f)
                     }
                     if ("samambaia" in itensUsados) {
                         samambaia(largCont * 0.18f, 8 * d, d, t)

@@ -110,12 +110,12 @@ ABAS.leitura = function () {
       : '<div class="card" style="text-align:center"><div style="font-size:42px">📚</div><b>Sua estante está vazia</b><span class="mini">Adicione um livro em PDF, EPUB ou TXT do seu celular, ou toque em Iniciar leitura pra cronometrar um livro de papel.</span></div>'}
     <button class="btn sec" id="addLivro">+ Adicionar livro (PDF, EPUB, TXT)</button>
     <input type="file" id="arquivo" accept=".pdf,.epub,.txt,application/pdf,application/epub+zip,text/plain" hidden>
-    ${terminados.length ? `<div class="card"><h2>Estante dos terminados</h2>
-      <div style="display:flex;align-items:flex-end;gap:5px;min-height:110px;padding:0 6px;border-bottom:10px solid #b07a45;border-radius:3px;overflow-x:auto">
-      ${terminados.map((l) => { const [a] = corDe(l.titulo); const h = 80 + ([...l.titulo].length * 7) % 30; return `<div title="${esc(l.titulo)}" style="flex:none;width:24px;height:${h}px;background:${a};border-radius:3px;writing-mode:vertical-rl;transform:rotate(180deg);font:700 9px Georgia,serif;color:#1b1840;padding:6px 0;overflow:hidden;white-space:nowrap">${esc(l.titulo.slice(0, 20))}</div>`; }).join('')}
-      </div><span class="mini">${terminados.length} ${terminados.length === 1 ? 'livro terminado' : 'livros terminados'}</span></div>` : ''}
+    <div class="card" id="cardEstante" style="cursor:pointer"><h2>Minha estante</h2>
+      <div style="border-radius:18px;overflow:hidden;max-height:260px"><canvas id="estPrev"></canvas></div>
+      <div class="linha"><span class="mini cresce">${terminados.length} ${terminados.length === 1 ? 'livro terminado' : 'livros terminados'}</span><b style="color:var(--sol)">Ver e decorar ›</b></div></div>
     <p class="mini" style="text-align:center">Segure o dedo num livro pra marcar como terminado ou remover.</p>
   </div>`;
+  montarEstante($('#estPrev'), terminados.sort((a, b) => a.terminado - b.terminado), 1); $('#cardEstante').onclick = telaEstante;
   $('#meta').onclick = () => { const o = [10, 15, 20, 30, 45, 60, 90]; db.set('meta', o[(o.indexOf(meta) + 1) % o.length]); ABAS.leitura(); };
   $('#iniciarLeitura').onclick = () => (ativo ? abrirLivro(ativo.id) : dialogoIniciar());
   $('#addLivro').onclick = () => { if (!podeAdicionar()) return pedirPlus(`Sem o Plus, a estante guarda até ${LIMITE_ESTANTE} livros em andamento`); $('#arquivo').click(); };

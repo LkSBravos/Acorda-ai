@@ -50,9 +50,11 @@ function telaConfigViagem() {
       ${modo.dist ? `<input type="range" id="rkm" min="1" max="40" value="${modo.km}" style="width:100%;accent-color:#ffb547">` : ''}
       <div class="mini">Segurança extra: sempre toca quando faltar 1 km.</div>
     </div>
+    ${cardAvisoHtml()}
     <button class="btn" id="iniciar" ${destino ? '' : 'disabled'}>${destino ? 'Iniciar viagem ➜' : 'Escolha o destino'}</button>
   </div>`;
   desenharIlustracao($('#ilus'));
+  ligarCardAviso();
   const salvar = (m) => { db.set('modo', m); telaConfigViagem(); };
   $('#tTempo').onclick = () => salvar({ ...modo, tempo: !modo.tempo });
   $('#tDist').onclick = () => salvar({ ...modo, dist: !modo.dist });
@@ -85,7 +87,7 @@ async function iniciarViagem() {
   if (!navigator.geolocation) return toast('Seu navegador não tem GPS');
   audio(); // libera o som (precisa ser dentro do toque)
   await carregarCidades();
-  Object.assign(V, { ativa: true, hist: [], dist: null, ini: null, eta: null, vel: null, cidade: null, alarme: false, semSinal: false, ultimo: Date.now(), ultCidade: 0 });
+  Object.assign(V, { ativa: true, hist: [], dist: null, ini: null, eta: null, vel: null, cidade: null, alarme: false, semSinal: false, ultimo: Date.now(), ultCidade: 0, avisou: false });
   await pedirTelaLigada();
   V.watch = navigator.geolocation.watchPosition(posicao, (e) => { if (e.code === 1) { toast('Permita a localização pro Acorda Aí'); encerrarViagem(); } }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
   V.relogio = setInterval(() => { V.semSinal = Date.now() - V.ultimo > 120000; if (abaAtual === 'viagem') atualizarViagem(); }, 5000);
@@ -118,6 +120,7 @@ function posicao(p) {
   if (vel == null && speed > 2) vel = speed * 3.6;
   V.vel = vel; V.eta = vel ? (estrada / Math.max(vel, 15)) * 60 : null;
   if (agora - V.ultCidade > 30000) { V.ultCidade = agora; const c = maisProxima(la, lo); if (c) V.cidade = `${c.n} - ${c.u}`; }
+  checarAvisoAuto(d, dist);
   const m = db.get('modo', { tempo: true, min: 10, dist: false, km: 5 });
   if (!V.alarme) {
     if (m.tempo && V.eta != null && V.eta <= m.min) dispararAlarme(`Faltam cerca de ${Math.max(1, Math.round(V.eta))} min para ${d.n}`);
@@ -160,6 +163,8 @@ function atualizarViagem() {
     acao.innerHTML = V.alarme
       ? `<p style="text-align:center;color:var(--sol)">${esc(V.motivo)}</p><button class="btn" id="acordei" style="min-height:70px;font-size:22px">ACORDEI!</button>`
       : `<p class="mini" style="text-align:center">Deixe a tela ligada. O alarme toca sozinho na hora certa.</p><button class="btn verm" id="encerrar">Encerrar viagem</button>`;
+    acao.insertAdjacentHTML('afterbegin', botaoWhats());
+    $('#zap').onclick = () => abrirWhats(db.get('destino'), V.eta);
     const b = $('#acordei') || $('#encerrar'); b.onclick = encerrarViagem;
   }
 }
