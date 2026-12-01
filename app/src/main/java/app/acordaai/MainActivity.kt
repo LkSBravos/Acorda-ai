@@ -367,6 +367,8 @@ fun TelaPrincipal(prefs: Prefs, versao: Int, acoes: Acoes) {
                 }
             }
         }
+        val partida by Partida.destino.collectAsState()
+        partida?.let { TremPartindo(it) { Partida.destino.value = null } }
         val m = msg
         if (m != null) {
             Text(
@@ -600,7 +602,7 @@ fun AbaViagem(prefs: Prefs, versao: Int, acoes: Acoes, irPara: (Aba) -> Unit) {
     }
 
     var avisoBateria by remember { mutableStateOf(false) }
-    val iniciarJa = { destino?.let { prefs.adicionarRecente(it); acoes.iniciar() }; Unit }
+    val iniciarJa = { destino?.let { prefs.adicionarRecente(it); acoes.iniciar(); Partida.mostrar(ctx, it.rotulo) }; Unit }
     if (avisoBateria) DialogoBateria(perm.bateria, acoes.abrirBateria, { avisoBateria = false; iniciarJa() }) { avisoBateria = false }
     Button(
         onClick = {
@@ -849,6 +851,10 @@ fun AbaAjustes(prefs: Prefs, versao: Int, acoes: Acoes) {
         }
         LinhaSwitch("Alarme se o GPS perder sinal", "Estima a chegada e toca se estiver perto", alertaSinal) {
             alertaSinal = it; prefs.alertaSinal = it
+        }
+        var partidaTrem by remember { mutableStateOf(Partida.ligada(ctx)) }
+        LinhaSwitch("Trem partindo ao iniciar", "Animação de \"Boa viagem\" com apito suave", partidaTrem) {
+            partidaTrem = it; Partida.setLigada(ctx, it)
         }
     }
 
