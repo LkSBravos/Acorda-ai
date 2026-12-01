@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -87,7 +88,7 @@ fun TelaEstante(fechar: () -> Unit) {
     val fundoUsado = if (plus || fundoSel in GRATIS_ESTANTE) fundoSel else "madeira"
     fun rot(id: String, n: String) = if (plus || id in GRATIS_ESTANTE) n else "$n ✦"
     val tAnim by androidx.compose.animation.core.rememberInfiniteTransition(label = "est").animateFloat(
-        0f, 628f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(600_000, easing = androidx.compose.animation.core.LinearEasing)), label = "t")
+        0f, 628f, androidx.compose.animation.core.infiniteRepeatable<Float>(androidx.compose.animation.core.tween<Float>(600_000, easing = androidx.compose.animation.core.LinearEasing)), label = "t")
     val usarLuz = plus && luz
     val fmt = remember { SimpleDateFormat("dd 'de' MMMM 'de' yyyy", Locale("pt", "BR")) }
     BackHandler { fechar() }
