@@ -149,8 +149,9 @@ ABAS.ajustes = function () {
       <input type="file" id="bArq" accept="application/json,.json" hidden>
       <p class="mini" style="margin:0">Os arquivos dos livros (PDF/EPUB) não vão no backup.</p></div>`);
   $('#abreConvite').onclick = telaConvite;
-  sobre.insertAdjacentHTML('beforebegin', `<div class="card"><h2>Viagem</h2>${troca('tTrem', 'Trem partindo ao iniciar', 'Animação de "Boa viagem" com apito suave', db.get('partidaTrem', true))}</div>`);
+  sobre.insertAdjacentHTML('beforebegin', `<div class="card"><h2>Viagem</h2>${troca('tTrem', 'Trem partindo ao iniciar', 'Animação de "Boa viagem" com apito suave', db.get('partidaTrem', true))}${troca('tDesvio', 'Avisar se a rota desviar', 'Vibra e avisa se você estiver se afastando do destino', db.get('avisoDesvio', true))}</div>`);
   $('#tTrem').onclick = () => { db.set('partidaTrem', !db.get('partidaTrem', true)); ABAS.ajustes(); };
+  $('#tDesvio').onclick = () => { db.set('avisoDesvio', !db.get('avisoDesvio', true)); ABAS.ajustes(); };
   $('#bSalvar').onclick = salvarBackup;
   $('#bAbrir').onclick = () => $('#bArq').click();
   $('#bArq').onchange = (e) => e.target.files[0] && restaurarBackup(e.target.files[0]);

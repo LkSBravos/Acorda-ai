@@ -93,7 +93,7 @@ async function iniciarViagem() {
   if (!navigator.geolocation) return toast('Seu navegador não tem GPS');
   audio(); // libera o som (precisa ser dentro do toque)
   await carregarCidades();
-  Object.assign(V, { ativa: true, hist: [], dist: null, ini: null, eta: null, vel: null, cidade: null, alarme: false, semSinal: false, ultimo: Date.now(), ultCidade: 0, avisou: false, pos: null, rota: [] });
+  Object.assign(V, { ativa: true, hist: [], dist: null, ini: null, eta: null, vel: null, cidade: null, alarme: false, semSinal: false, ultimo: Date.now(), ultCidade: 0, avisou: false, pos: null, rota: [], dMin: null, longe: 0, desvioEm: 0, desvio: false });
   await pedirTelaLigada();
   V.watch = navigator.geolocation.watchPosition(posicao, (e) => { if (e.code === 1) { toast('Permita a localização pro Acorda Aí'); encerrarViagem(); } }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
   V.relogio = setInterval(() => { V.semSinal = Date.now() - V.ultimo > 120000; if (abaAtual === 'viagem') atualizarViagem(); }, 5000);
@@ -130,6 +130,7 @@ function posicao(p) {
   V.vel = vel; V.eta = vel ? (estrada / Math.max(vel, 15)) * 60 : null;
   if (agora - V.ultCidade > 30000) { V.ultCidade = agora; const c = maisProxima(la, lo); if (c) V.cidade = `${c.n} - ${c.u}`; }
   checarAvisoAuto(d, dist);
+  if (acc < 150) checarDesvio(d, dist, agora);
   const m = db.get('modo', { tempo: true, min: 10, dist: false, km: 5 });
   if (!V.alarme) {
     if (m.tempo && V.eta != null && V.eta <= m.min) dispararAlarme(`Faltam cerca de ${Math.max(1, Math.round(V.eta))} min para ${d.n}`);
@@ -137,6 +138,20 @@ function posicao(p) {
     else if (dist <= 1) dispararAlarme(`Você chegou em ${d.n}!`);
   }
   if (abaAtual === 'viagem') atualizarViagem();
+}
+
+/** Se afastando do destino por várias leituras seguidas = possível rota errada. Avisa e vibra. */
+function checarDesvio(d, dist, agora) {
+  if (V.dMin == null || dist < V.dMin) { if (V.dMin != null) V.desvio = false; V.dMin = dist; V.longe = 0; return; }
+  const limite = Math.min(15, Math.max(3, V.dMin * 0.12)), exc = dist - V.dMin;
+  if (exc > limite) V.longe++; else { V.longe = 0; if (exc < limite / 2) V.desvio = false; }
+  if (V.longe >= 3 && !V.alarme && db.get('avisoDesvio', true) && agora - V.desvioEm > 20 * 60000) {
+    V.desvioEm = agora; V.desvio = true; V.dMin = dist; V.longe = 0;
+    try { navigator.vibrate && navigator.vibrate([400, 200, 400, 200, 700]); } catch (e) {}
+    try { const a = audio(); const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 660; g.gain.setValueAtTime(0.0001, a.currentTime); g.gain.exponentialRampToValueAtTime(0.25, a.currentTime + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.6); o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + 0.65); } catch (e) {}
+    try { if ('Notification' in window && Notification.permission === 'granted') new Notification('⚠️ Rota diferente do esperado', { body: `Você está se afastando de ${d.n}. Confira se está no caminho certo.` }); } catch (e) {}
+    toast('⚠️ Você está se afastando do destino');
+  }
 }
 
 function telaEmViagem() {
@@ -148,6 +163,7 @@ function telaEmViagem() {
       <div id="vdist" class="relogio" style="font-size:52px;color:var(--sol)">--</div>
       <div id="veta">Procurando sinal de GPS…</div>
     </div>
+    <div id="vdesvio" class="card" style="display:none;flex-direction:row;gap:10px;align-items:center;background:#ff6b6b29;border:1px solid #ff6b6b80"><span style="font-size:22px">⚠️</span><div><b>Rota diferente do esperado</b><div class="mini">Você está se afastando do destino. Confira no mapa se está no caminho certo.</div></div></div>
     <div class="grade"><div class="bloquinho"><small>Cidade atual</small><b id="vcid">…</b></div><div class="bloquinho"><small>Média</small><b id="vvel">--</b></div><div class="bloquinho"><small>GPS</small><b id="vgps">buscando</b></div></div>
     ${htmlMapaViagem()}
     <div id="vacao"></div>
@@ -163,6 +179,7 @@ function atualizarViagem() {
   const p = caminho.getPointAtLength(total * prog); $('#eu').setAttribute('cx', p.x); $('#eu').setAttribute('cy', p.y);
   $('#vdist').textContent = V.dist == null ? '--' : V.dist < 10 ? V.dist.toFixed(1) + ' km' : Math.round(V.dist) + ' km';
   $('#veta').textContent = V.dist == null ? 'Procurando sinal de GPS…' : V.eta ? `chegada em ~${dur(Math.max(1, Math.round(V.eta)))}` : 'calculando o tempo…';
+  $('#vdesvio').style.display = V.desvio ? 'flex' : 'none';
   $('#vcid').textContent = V.cidade || '…';
   $('#vvel').textContent = V.vel ? Math.round(V.vel) + ' km/h' : '--';
   $('#vgps').textContent = V.semSinal ? 'sem sinal' : V.dist == null ? 'buscando' : 'ok';

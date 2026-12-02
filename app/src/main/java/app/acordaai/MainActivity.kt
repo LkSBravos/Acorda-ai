@@ -30,6 +30,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -690,6 +691,17 @@ fun TelaViagem(t: TripState, acoes: Acoes) {
         }
     }
 
+    if (t.desvio) Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Vermelho.copy(alpha = 0.16f))
+            .border(1.dp, Vermelho.copy(alpha = 0.5f), RoundedCornerShape(16.dp)).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("⚠️", fontSize = 22.sp, modifier = Modifier.padding(end = 10.dp))
+        Column {
+            Text("Rota diferente do esperado", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text("Você está se afastando do destino. Confira no mapa se está no caminho certo.", color = TextoSuave, fontSize = 13.sp, lineHeight = 17.sp)
+        }
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
         Bloquinho("Cidade atual", t.cidadeAtual ?: "…", Modifier.weight(1.4f))
         Bloquinho("Média", t.velocidadeKmh?.let { "${it.roundToInt()} km/h" } ?: "--", Modifier.weight(1f))
@@ -854,6 +866,7 @@ fun AbaAjustes(prefs: Prefs, versao: Int, acoes: Acoes) {
     val ctx = LocalContext.current
     val perm = remember(versao) { lerPermissoes(ctx) }
     var avisoCidade by remember { mutableStateOf(prefs.avisoCidade) }
+    var avisoDesvio by remember { mutableStateOf(prefs.avisoDesvio) }
     var falarCidade by remember { mutableStateOf(prefs.falarCidade) }
     var alertaSinal by remember { mutableStateOf(prefs.alertaSinal) }
     val versaoApp = remember {
@@ -880,6 +893,9 @@ fun AbaAjustes(prefs: Prefs, versao: Int, acoes: Acoes) {
     Bloco("Durante a viagem", Icons.Filled.LocationOn) {
         LinhaSwitch("Avisar a cidade atual", "Notificação a cada cidade que você passa", avisoCidade) {
             avisoCidade = it; prefs.avisoCidade = it
+        }
+        LinhaSwitch("Avisar se a rota desviar", "Vibra e avisa se você estiver se afastando do destino", avisoDesvio) {
+            avisoDesvio = it; prefs.avisoDesvio = it
         }
         LinhaSwitch("Falar o nome da cidade", "Voz anuncia: \"Passando por Campinas, São Paulo\"", falarCidade) {
             falarCidade = it; prefs.falarCidade = it

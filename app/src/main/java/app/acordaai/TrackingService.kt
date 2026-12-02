@@ -46,7 +46,9 @@ data class TripState(
     val destLat: Double? = null,
     val destLon: Double? = null,
     /** Caminho já percorrido (lat, lon), um ponto a cada ~80 m. */
-    val rota: List<Pair<Double, Double>> = emptyList()
+    val rota: List<Pair<Double, Double>> = emptyList(),
+    /** Está se afastando do destino há algum tempo (possível rota errada). */
+    val desvio: Boolean = false
 )
 
 object TripBus {
@@ -68,6 +70,8 @@ class TrackingService : Service(), LocationListener {
         const val N_CONTATO = 7
         const val CH_CONTATO = "contato"
         const val N_ALARME = 3
+        const val N_DESVIO = 8
+        const val CH_DESVIO = "desvio"
 
         /** Estradas não são retas: multiplica a distância em linha reta por esse fator. */
         const val FATOR_ESTRADA = 1.25
@@ -103,6 +107,11 @@ class TrackingService : Service(), LocationListener {
     private var ultimoFix: Location? = null
     private var ultimoFixEm = 0L
     private var distInicial: Double? = null
+    // Detecção de desvio: menor distância já vista até o destino e quantas leituras seguidas se afastando
+    private var distMin: Double? = null
+    private var leiturasLonge = 0
+    private var desvioAvisadoEm = 0L
+    private var emDesvio = false
     private var ultimaVelKmh: Double? = null
     private var ultimaEstradaKm: Double? = null
     private val historico = ArrayDeque<Triple<Long, Double, Double>>() // tempo, lat, lon
@@ -136,6 +145,7 @@ class TrackingService : Service(), LocationListener {
         if (d == null) { stopSelf(); return }
         destino = d
         alarmeDisparado = false; avisoEnviado = false
+        distMin = null; leiturasLonge = 0; desvioAvisadoEm = 0L; emDesvio = false
         distInicial = null
         historico.clear()
         cidadeAtual = null
@@ -239,6 +249,7 @@ class TrackingService : Service(), LocationListener {
         )
 
         checarCidade(loc)
+        if (!loc.hasAccuracy() || loc.accuracy < 150f) checarDesvio(dist, d.rotulo, agora)
 
         if (!alarmeDisparado) {
             val m = prefs.minutos
@@ -273,7 +284,8 @@ class TrackingService : Service(), LocationListener {
             esperandoGps = false,
             cidadeAtual = cidadeAtual,
             lat = loc.latitude, lon = loc.longitude, destLat = d.lat, destLon = d.lon,
-            rota = novaRota
+            rota = novaRota,
+            desvio = emDesvio
         )
         atualizarNotifViagem()
     }
@@ -377,6 +389,50 @@ class TrackingService : Service(), LocationListener {
         }
     }
 
+    /**
+     * Sem rota planejada (o app funciona offline), o sinal de rota errada é se afastar do destino:
+     * se a distância em linha reta ficar bem maior que a menor já vista, por várias leituras seguidas,
+     * avisa com notificação e vibração. Curvas e contornos normais não passam do limite.
+     */
+    private fun checarDesvio(dist: Double, rotulo: String, agora: Long) {
+        val min = distMin
+        if (min == null || dist < min) { distMin = dist; leiturasLonge = 0; if (emDesvio && min != null && dist < min) emDesvio = false; return }
+        val limite = (min * 0.12).coerceIn(3.0, 15.0)
+        val excesso = dist - min
+        if (excesso > limite) leiturasLonge++ else { leiturasLonge = 0; if (excesso < limite / 2) emDesvio = false }
+        if (leiturasLonge >= 3 && !alarmeDisparado && prefs.avisoDesvio && agora - desvioAvisadoEm > 20 * 60_000L) {
+            desvioAvisadoEm = agora; emDesvio = true
+            avisarDesvio(rotulo, excesso)
+            distMin = dist; leiturasLonge = 0   // mede de novo a partir daqui
+        }
+    }
+
+    private fun avisarDesvio(rotulo: String, excessoKm: Double) {
+        val texto = "Você está se afastando de $rotulo (${formatarKm(excessoKm)} a mais que antes). Confira se está no caminho certo."
+        val n = NotificationCompat.Builder(this, CH_DESVIO)
+            .setSmallIcon(R.drawable.ic_notif)
+            .setContentTitle("⚠️ Rota diferente do esperado")
+            .setContentText(texto)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(texto))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
+            .setContentIntent(abrirApp())
+            .setAutoCancel(true)
+            .setVibrate(longArrayOf(0, 400, 200, 400, 200, 700))
+            .build()
+        try { nm.notify(N_DESVIO, n) } catch (_: SecurityException) {}
+        vibrarDesvio()
+    }
+
+    private fun vibrarDesvio() {
+        try {
+            val v = if (android.os.Build.VERSION.SDK_INT >= 31)
+                (getSystemService(android.os.VibratorManager::class.java)).defaultVibrator
+            else getSystemService(android.os.Vibrator::class.java)
+            v.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 400, 200, 400, 200, 700), -1))
+        } catch (_: Exception) {}
+    }
+
     private fun anunciarCidade(rotulo: String, primeira: Boolean) {
         val d = destino ?: return
         val dist = TripBus.state.value.distanciaKm
@@ -458,6 +514,12 @@ class TrackingService : Service(), LocationListener {
     // ---------- Notificações ----------
 
     private fun criarCanais() {
+        nm.createNotificationChannel(
+            NotificationChannel(CH_DESVIO, "Aviso de rota diferente", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Avisa e vibra se você estiver se afastando do destino"
+                enableVibration(true); vibrationPattern = longArrayOf(0, 400, 200, 400, 200, 700)
+            }
+        )
         nm.createNotificationChannel(
             NotificationChannel(CH_CONTATO, "Avisar quem vai te buscar", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Lembrete pra mandar no WhatsApp que você está chegando"
