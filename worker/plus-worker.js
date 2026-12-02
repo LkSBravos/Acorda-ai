@@ -103,13 +103,23 @@ export default {
         return json({ status: p.status || 'desconhecido' });
       }
 
-      // 3) restaurar compra pelo e-mail (ex.: depois de reinstalar o app)
+      // 3) restaurar compra (ex.: depois de reinstalar o app)
+      // Precisa do e-mail E do número da compra: só o e-mail não basta, senão qualquer
+      // pessoa que soubesse o e-mail de um comprador pegaria o Plus (e o nome) dele.
       if (url.pathname === '/restaurar') {
         const mail = String(url.searchParams.get('email') || '').trim().toLowerCase();
+        const id = String(url.searchParams.get('id') || '').replace(/\D/g, '');
         if (!mail) return json({ erro: 'Informe o e-mail' }, 400);
-        const r = await mp(env, '/v1/payments/search?sort=date_created&criteria=desc&external_reference=' + encodeURIComponent('plus:' + mail));
-        const p = (r.results || []).find(pago);
-        if (!p) return json({ status: 'nao_encontrado' });
+        if (!id) return json({ status: 'precisa_numero' }, 400);
+        // freio contra quem tenta adivinhar: no máximo 10 tentativas por hora vindas da mesma internet
+        if (env.INDIC) {
+          const ip = req.headers.get('CF-Connecting-IP') || 'x';
+          const n = Number((await env.INDIC.get('rest:' + ip)) || 0);
+          if (n >= 10) return json({ status: 'limite' }, 429);
+          await env.INDIC.put('rest:' + ip, String(n + 1), { expirationTtl: 3600 });
+        }
+        const p = await mp(env, '/v1/payments/' + id);
+        if (!pago(p) || String(p.external_reference || '').toLowerCase() !== 'plus:' + mail) return json({ status: 'nao_encontrado' });
         return json({ status: 'approved', codigo: await assinar(env, nomeDe(p), p.id) });
       }
 

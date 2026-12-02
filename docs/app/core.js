@@ -195,6 +195,12 @@ async function verificarCodigo(codigo) {
     return ok ? JSON.parse(new TextDecoder().decode(dados)).n || 'Plus' : null;
   } catch (e) { return null; }
 }
+// número da compra (id do pagamento) guardado dentro do código; serve pra restaurar junto com o e-mail
+function numeroCompra() {
+  try { const c = db.get('plus_codigo'); if (!c) return ''; const p = c.replace(/^ACORDA-/, '').split('.')[0]; return String(JSON.parse(new TextDecoder().decode(b64d(p))).i || ''); } catch (e) { return ''; }
+}
+const LINKS_LEGAIS = `<p class="mini" style="text-align:center;margin:0">Arrependeu? Devolvemos o valor em até 7 dias.<br>
+  <a href="../termos.html" target="_blank" style="color:var(--sol)">Termos</a> · <a href="../termos.html#reembolso" target="_blank" style="color:var(--sol)">Reembolso</a> · <a href="../privacidade.html" target="_blank" style="color:var(--sol)">Privacidade</a> · <a href="mailto:lucas.braun53@gmail.com" style="color:var(--sol)">Contato</a></p>`;
 async function carregarPlus() { const c = db.get('plus_codigo'); plus = c ? !!(await verificarCodigo(c)) : false; }
 async function ativarPlus(c) {
   c = String(c || '').replace(/\s+/g, '');
@@ -224,7 +230,8 @@ function telaPlus() {
         <p style="margin:0;opacity:.92">${plus ? 'Ativo. Obrigado por apoiar o app! 💛' : 'Leitura e jogos ainda mais gostosos. Pagamento único, vale pra sempre.'}</p>
       </div>
       ${itens.map(([e, t, d]) => `<div class="card" style="flex-direction:row;align-items:center;padding:14px"><span style="font-size:26px;width:40px">${e}</span><div><b>${t}</b><div class="mini">${d}</div></div></div>`).join('')}
-      ${plus ? '' : `
+      ${plus && numeroCompra() ? `<div class="card" style="padding:14px"><b>Número da compra: ${esc(numeroCompra())}</b><div class="mini">Guarde junto com o e-mail da compra: os dois recuperam o Plus em outro aparelho.</div></div>` : ''}
+      ${plus ? LINKS_LEGAIS : `
       <div class="card" id="compra">
         <h2 style="text-align:center">R$ 14,49 · pagamento único</h2>
         <p class="mini" style="text-align:center;margin:0">Pague pelo Pix aqui mesmo. O Plus libera na hora, sozinho.</p>
@@ -234,11 +241,17 @@ function telaPlus() {
         <p class="mini" style="margin:0">O e-mail serve pra recuperar o Plus em outro celular.</p>
         <div id="paviso" class="mini" style="color:var(--pausa)"></div>
         <button class="btn" id="pagar">Pagar com Pix</button>
-        <button class="btn sec" id="restaurar">Já comprei: restaurar pelo e-mail</button>
+        <p class="mini" style="text-align:center;margin:0">Ao pagar, você concorda com os Termos de uso do Acorda Aí.</p>
+        <details><summary class="mini" style="color:var(--sol);text-align:center">Já comprei: restaurar compra</summary>
+          <p class="mini">Digite acima o e-mail usado na compra e aqui o número da compra (aparece na tela do Plus de quem já comprou). Perdeu o número? Escreva pra lucas.braun53@gmail.com.</p>
+          <input type="text" inputmode="numeric" id="pnum" placeholder="Número da compra" maxlength="20">
+          <button class="btn sec" id="restaurar">Restaurar</button>
+        </details>
       </div>
       <details class="card"><summary class="mini">Tenho um código de ativação</summary>
         <textarea id="pcod" rows="3" placeholder="ACORDA-…"></textarea>
-        <button class="btn sec" id="pativar">Ativar</button></details>`}
+        <button class="btn sec" id="pativar">Ativar</button></details>
+      ${LINKS_LEGAIS}`}
     </div>`);
   $('#volta', s).onclick = fecharSobre;
   if (plus) return;
@@ -246,8 +259,9 @@ function telaPlus() {
   $('#pativar', s).onclick = async () => { if (await ativarPlus($('#pcod', s).value)) telaPlus(); else toast('Código inválido'); };
   $('#restaurar', s).onclick = async () => {
     const email = $('#pemail', s).value.trim(); if (!email.includes('@')) return aviso('Digite o e-mail usado na compra');
+    const num = $('#pnum', s).value.replace(/\D/g, ''); if (num.length < 6) return aviso('Digite o número da compra');
     const b = await api(); if (!b) return aviso('Compra indisponível no momento');
-    try { const r = await (await fetch(`${b}/restaurar?email=${encodeURIComponent(email)}`)).json(); if (r.status === 'approved' && (await ativarPlus(r.codigo))) telaPlus(); else aviso('Não achei compra aprovada com esse e-mail.'); } catch (e) { aviso('Sem conexão. Tente de novo.'); }
+    try { const r = await (await fetch(`${b}/restaurar?email=${encodeURIComponent(email)}&id=${num}`)).json(); if (r.status === 'approved' && (await ativarPlus(r.codigo))) telaPlus(); else aviso(r.status === 'limite' ? 'Muitas tentativas. Espere uma hora.' : 'Não achei compra aprovada com esse e-mail e esse número.'); } catch (e) { aviso('Sem conexão. Tente de novo.'); }
   };
   $('#pagar', s).onclick = async () => {
     const nome = $('#pnome', s).value.trim(), email = $('#pemail', s).value.trim();

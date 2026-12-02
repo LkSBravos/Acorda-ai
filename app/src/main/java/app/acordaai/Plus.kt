@@ -94,6 +94,10 @@ object Plus {
 
     fun nome(ctx: Context): String? = sp(ctx).getString("codigo", null)?.let { validar(it) }
 
+    /** Número da compra (id do pagamento no Mercado Pago), usado junto com o e-mail pra restaurar. */
+    fun numeroCompra(ctx: Context): String? = sp(ctx).getString("codigo", null)
+        ?.let { payloadAssinado(it.removePrefix("ACORDA-")) }?.optString("i")?.takeIf { it.isNotBlank() }
+
     fun ativar(ctx: Context, codigoBruto: String): Boolean {
         val codigo = codigoBruto.trim().replace(Regex("\\s+"), "")
         validar(codigo) ?: return false
@@ -203,6 +207,20 @@ fun TelaPlus(fechar: () -> Unit) {
                 }
             }
         }
+        if (ativo) Plus.numeroCompra(ctx)?.let { n ->
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Cartao).border(1.dp, CartaoBorda, RoundedCornerShape(18.dp))
+                    .clickable {
+                        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("Número da compra", n))
+                        ErroBus.msg.value = "Número da compra copiado!"
+                    }.padding(14.dp)
+            ) {
+                Text("Número da compra: $n", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("Guarde junto com o e-mail da compra: os dois recuperam o Plus em outro celular. Toque pra copiar.",
+                    color = TextoSuave, fontSize = 12.5.sp, lineHeight = 17.sp)
+            }
+        }
         if (!ativo) {
             CompraPlus()
             var mostrarCodigo by remember { mutableStateOf(false) }
@@ -234,7 +252,24 @@ fun TelaPlus(fechar: () -> Unit) {
                 ) { Text("Ativar", fontWeight = FontWeight.Bold) }
             }
         }
+        LinksLegais()
         Spacer(Modifier.height(20.dp))
+    }
+}
+
+/** Termos, reembolso e contato (exigidos pra quem vende pela internet). */
+@Composable
+fun LinksLegais() {
+    val ctx = LocalContext.current
+    fun abrir(u: String) { try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) } catch (_: Exception) {} }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text("Arrependeu? Devolvemos o valor em até 7 dias.", color = TextoSuave, fontSize = 12.sp, textAlign = TextAlign.Center)
+        Row(horizontalArrangement = Arrangement.Center) {
+            Text("Termos", color = Sol, fontSize = 12.5.sp, modifier = Modifier.clickable { abrir("${Grupos.SITE}/termos.html") }.padding(6.dp))
+            Text("Reembolso", color = Sol, fontSize = 12.5.sp, modifier = Modifier.clickable { abrir("${Grupos.SITE}/termos.html#reembolso") }.padding(6.dp))
+            Text("Privacidade", color = Sol, fontSize = 12.5.sp, modifier = Modifier.clickable { abrir("${Grupos.SITE}/privacidade.html") }.padding(6.dp))
+            Text("Contato", color = Sol, fontSize = 12.5.sp, modifier = Modifier.clickable { abrir("mailto:lucas.braun53@gmail.com?subject=Acorda%20A%C3%AD") }.padding(6.dp))
+        }
     }
 }
 
@@ -294,8 +329,9 @@ object PlusApi {
 
     fun status(id: String): JSONObject = http("${base() ?: error("sem servidor")}/status?id=$id")
 
-    fun restaurar(email: String): JSONObject =
-        http("${base() ?: error("sem servidor")}/restaurar?email=" + java.net.URLEncoder.encode(email, "UTF-8"))
+    fun restaurar(email: String, numero: String): JSONObject =
+        http("${base() ?: error("sem servidor")}/restaurar?email=" + java.net.URLEncoder.encode(email, "UTF-8") +
+            "&id=" + numero.filter { it.isDigit() })
 }
 
 /** Guarda um Pix pendente pra conferir depois, mesmo se a pessoa fechar o app. */
@@ -333,6 +369,8 @@ fun CompraPlus() {
     var pixId by remember { mutableStateOf(PixPendente.id(ctx)) }
     var carregando by remember { mutableStateOf(false) }
     var aviso by remember { mutableStateOf<String?>(null) }
+    var restaurando by remember { mutableStateOf(false) }
+    var numero by remember { mutableStateOf("") }
     val campo = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = Sol, unfocusedBorderColor = CartaoBorda, cursorColor = Sol,
         focusedTextColor = Color.White, unfocusedTextColor = Color.White
@@ -396,20 +434,38 @@ fun CompraPlus() {
                 colors = ButtonDefaults.buttonColors(containerColor = Sol, contentColor = Noite),
                 modifier = Modifier.fillMaxWidth().height(58.dp)
             ) { Text(if (carregando) "Gerando Pix…" else "Pagar com Pix", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold) }
+            Text("Ao pagar, você concorda com os Termos de uso do Acorda Aí.", color = TextoSuave, fontSize = 11.5.sp, textAlign = TextAlign.Center)
             Text(
-                "Já comprei: restaurar pelo e-mail", color = Sol, fontSize = 13.sp,
-                modifier = Modifier.clickable {
-                    if (!email.contains("@")) { aviso = "Digite o e-mail usado na compra"; return@clickable }
-                    carregando = true
-                    escopo.launch {
-                        val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { try { PlusApi.restaurar(email) } catch (_: Exception) { null } }
-                        carregando = false
-                        if (r?.optString("status") == "approved" && Plus.ativar(ctx, r.optString("codigo"))) {
-                            Sino.tocar(); ErroBus.msg.value = "Compra restaurada! Plus ativado ✦"
-                        } else aviso = if (r == null) "Sem conexão. Tente de novo." else "Não achei compra aprovada com esse e-mail."
-                    }
-                }.padding(6.dp)
+                if (restaurando) "Restaurar compra" else "Já comprei: restaurar compra", color = Sol, fontSize = 13.sp,
+                modifier = Modifier.clickable { restaurando = !restaurando }.padding(6.dp)
             )
+            if (restaurando) {
+                Text("Digite acima o e-mail usado na compra e aqui o número da compra (aparece na tela do Plus de quem já comprou). Perdeu o número? Escreva pra lucas.braun53@gmail.com.",
+                    color = TextoSuave, fontSize = 11.5.sp, textAlign = TextAlign.Center)
+                OutlinedTextField(numero, { numero = it.filter { c -> c.isDigit() }.take(20) }, label = { Text("Número da compra") }, singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                    shape = RoundedCornerShape(14.dp), colors = campo, modifier = Modifier.fillMaxWidth())
+                Button(
+                    onClick = {
+                        if (!email.contains("@")) aviso = "Digite o e-mail usado na compra"
+                        else escopo.launch {
+                            carregando = true; aviso = null
+                            val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { try { PlusApi.restaurar(email, numero) } catch (_: Exception) { null } }
+                            carregando = false
+                            if (r?.optString("status") == "approved" && Plus.ativar(ctx, r.optString("codigo"))) {
+                                Sino.tocar(); ErroBus.msg.value = "Compra restaurada! Plus ativado ✦"
+                            } else aviso = when {
+                                r == null -> "Sem conexão. Tente de novo."
+                                r.optString("status") == "limite" -> "Muitas tentativas. Espere uma hora e tente de novo."
+                                else -> "Não achei compra aprovada com esse e-mail e esse número."
+                            }
+                        }
+                    },
+                    enabled = !carregando && numero.length >= 6, shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Noite),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Restaurar", fontWeight = FontWeight.Bold) }
+            }
         } else {
             val qr = remember(pixId) {
                 try {
