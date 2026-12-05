@@ -142,11 +142,12 @@ function posicao(p) {
 
 /** Se afastando do destino por várias leituras seguidas = possível rota errada. Avisa e vibra. */
 function checarDesvio(d, dist, agora) {
-  if (V.dMin == null || dist < V.dMin) { if (V.dMin != null) V.desvio = false; V.dMin = dist; V.longe = 0; return; }
+  if (V.desvio && dist < V.dAlerta - 2) V.desvio = false; // voltou a se aproximar de verdade
+  if (V.dMin == null || dist < V.dMin) { V.dMin = dist; V.longe = 0; return; }
   const limite = Math.min(15, Math.max(3, V.dMin * 0.12)), exc = dist - V.dMin;
-  if (exc > limite) V.longe++; else { V.longe = 0; if (exc < limite / 2) V.desvio = false; }
+  if (exc > limite) V.longe++; else V.longe = 0;
   if (V.longe >= 3 && !V.alarme && db.get('avisoDesvio', true) && agora - V.desvioEm > 20 * 60000) {
-    V.desvioEm = agora; V.desvio = true; V.dMin = dist; V.longe = 0;
+    V.desvioEm = agora; V.desvio = true; V.dAlerta = dist; V.dMin = dist; V.longe = 0;
     try { navigator.vibrate && navigator.vibrate([400, 200, 400, 200, 700]); } catch (e) {}
     try { const a = audio(); const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 660; g.gain.setValueAtTime(0.0001, a.currentTime); g.gain.exponentialRampToValueAtTime(0.25, a.currentTime + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.6); o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + 0.65); } catch (e) {}
     try { if ('Notification' in window && Notification.permission === 'granted') new Notification('⚠️ Rota diferente do esperado', { body: `Você está se afastando de ${d.n}. Confira se está no caminho certo.` }); } catch (e) {}

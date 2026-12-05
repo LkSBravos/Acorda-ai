@@ -112,6 +112,7 @@ class TrackingService : Service(), LocationListener {
     private var leiturasLonge = 0
     private var desvioAvisadoEm = 0L
     private var emDesvio = false
+    private var distAlerta = 0.0
     private var ultimaVelKmh: Double? = null
     private var ultimaEstradaKm: Double? = null
     private val historico = ArrayDeque<Triple<Long, Double, Double>>() // tempo, lat, lon
@@ -396,12 +397,13 @@ class TrackingService : Service(), LocationListener {
      */
     private fun checarDesvio(dist: Double, rotulo: String, agora: Long) {
         val min = distMin
-        if (min == null || dist < min) { distMin = dist; leiturasLonge = 0; if (emDesvio && min != null && dist < min) emDesvio = false; return }
+        if (emDesvio && dist < distAlerta - 2.0) emDesvio = false   // voltou a se aproximar de verdade
+        if (min == null || dist < min) { distMin = dist; leiturasLonge = 0; return }
         val limite = (min * 0.12).coerceIn(3.0, 15.0)
         val excesso = dist - min
-        if (excesso > limite) leiturasLonge++ else { leiturasLonge = 0; if (excesso < limite / 2) emDesvio = false }
+        if (excesso > limite) leiturasLonge++ else leiturasLonge = 0
         if (leiturasLonge >= 3 && !alarmeDisparado && prefs.avisoDesvio && agora - desvioAvisadoEm > 20 * 60_000L) {
-            desvioAvisadoEm = agora; emDesvio = true
+            desvioAvisadoEm = agora; emDesvio = true; distAlerta = dist
             avisarDesvio(rotulo, excesso)
             distMin = dist; leiturasLonge = 0   // mede de novo a partir daqui
         }
